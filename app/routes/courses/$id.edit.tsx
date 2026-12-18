@@ -16,6 +16,7 @@ import {
   setCourseAuthors,
   updateCourse,
 } from '~/db/courses';
+import { parseSchoolLevel } from '~/utils/school-level';
 import { getUserFromRequest } from '~/utils/session.server';
 import { generateContentKey, uploadToR2 } from '~/utils/r2.server';
 import { v4 as uuidv4 } from 'uuid';
@@ -77,6 +78,12 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
     }
 
     const courseData = JSON.parse(courseDataStr as string) as CourseFormData;
+    let schoolLevel: ReturnType<typeof parseSchoolLevel>;
+    try {
+      schoolLevel = parseSchoolLevel(courseData.schoolLevel);
+    } catch (error) {
+      return data({ error: (error as Error).message }, { status: 400 });
+    }
     const file = formData.get('file');
     const thumbnail = formData.get('thumbnail');
     const contentFile = file instanceof File && file.size > 0 ? file : null;
@@ -155,6 +162,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       authorId: primaryAuthorId,
       thumbnailKey,
       level: courseData.level || 'Beginner',
+      schoolLevel,
       category: courseData.category || 'General',
     };
 
@@ -258,6 +266,7 @@ export default function EditCoursePage({ loaderData }: Route.ComponentProps) {
       name: author.name,
     })),
     level: courseData.course.level,
+    schoolLevel: courseData.course.schoolLevel ?? '',
     category: courseData.course.category,
   };
 

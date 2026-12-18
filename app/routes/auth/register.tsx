@@ -5,6 +5,9 @@ import { generateSessionToken } from '~/utils/auth.server';
 import { motion } from 'motion/react';
 import { UserPlus, GraduationCap } from 'lucide-react';
 
+// Matches the user schema's firstName and lastName lengths.
+const MAX_NAME_LENGTH = 255;
+
 export const loader = ({ request }: Route.LoaderArgs) => {
   const url = new URL(request.url);
   const callbackUrl = url.searchParams.get('callbackUrl') || '/dashboard';
@@ -16,13 +19,29 @@ export const action = async ({ request }: Route.ActionArgs) => {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
   const confirmPassword = formData.get('confirmPassword') as string;
-  const firstName = formData.get('firstName') as string;
-  const lastName = formData.get('lastName') as string;
+  const firstName = formData.get('firstName');
+  const lastName = formData.get('lastName');
   const callbackUrl = (formData.get('callbackUrl') as string) || '/dashboard';
 
   // Validation
-  if (!email || !password || !firstName || !lastName) {
+  if (
+    !email ||
+    !password ||
+    typeof firstName !== 'string' ||
+    typeof lastName !== 'string' ||
+    !firstName.trim() ||
+    !lastName.trim()
+  ) {
     return data({ error: 'All fields are required' }, { status: 400 });
+  }
+
+  if (firstName.length > MAX_NAME_LENGTH || lastName.length > MAX_NAME_LENGTH) {
+    const field =
+      firstName.length > MAX_NAME_LENGTH ? 'First name' : 'Last name';
+    return data(
+      { error: `${field} must be ${MAX_NAME_LENGTH} characters or fewer.` },
+      { status: 400 },
+    );
   }
 
   if (password !== confirmPassword) {
@@ -49,8 +68,8 @@ export const action = async ({ request }: Route.ActionArgs) => {
   const user = await createUserWithPassword(
     email,
     password,
-    firstName,
-    lastName,
+    firstName.trim(),
+    lastName.trim(),
   );
   if (!user) {
     return data(
@@ -71,7 +90,10 @@ export const action = async ({ request }: Route.ActionArgs) => {
   return redirect(callbackUrl, { headers });
 };
 
-export default function RegisterPage({ loaderData }: Route.ComponentProps) {
+export default function RegisterPage({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const { callbackUrl } = loaderData;
 
   return (
@@ -95,24 +117,36 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
           <input type='hidden' name='callbackUrl' value={callbackUrl} />
           <div className='grid grid-cols-2 gap-3'>
             <div>
-              <label className='mb-1 block text-sm font-medium text-black/70'>
+              <label
+                htmlFor='register-first-name'
+                className='mb-1 block text-sm font-medium text-black/70'
+              >
                 First Name
               </label>
               <input
                 type='text'
+                id='register-first-name'
                 name='firstName'
+                autoComplete='given-name'
+                maxLength={MAX_NAME_LENGTH}
                 className='w-full rounded-xl border border-black/10 px-4 py-3 transition-all outline-none focus:ring-2 focus:ring-[#5A5A40]'
                 placeholder='John'
                 required
               />
             </div>
             <div>
-              <label className='mb-1 block text-sm font-medium text-black/70'>
+              <label
+                htmlFor='register-last-name'
+                className='mb-1 block text-sm font-medium text-black/70'
+              >
                 Last Name
               </label>
               <input
                 type='text'
+                id='register-last-name'
                 name='lastName'
+                autoComplete='family-name'
+                maxLength={MAX_NAME_LENGTH}
                 className='w-full rounded-xl border border-black/10 px-4 py-3 transition-all outline-none focus:ring-2 focus:ring-[#5A5A40]'
                 placeholder='Doe'
                 required
@@ -155,6 +189,12 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
               required
             />
           </div>
+
+          {actionData?.error && (
+            <p role='alert' className='text-sm text-red-600'>
+              {actionData.error}
+            </p>
+          )}
 
           <button
             type='submit'

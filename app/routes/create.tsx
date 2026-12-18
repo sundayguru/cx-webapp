@@ -1,7 +1,10 @@
 import type { Route } from './+types/create';
-import { data, useFetcher } from 'react-router';
+import { data, useFetcher, useLoaderData } from 'react-router';
+import { parseSchoolLevel } from '~/utils/school-level';
 import { getUserFromRequest } from '~/utils/session.server';
 import { createCourse, getCourseByCode, setCourseAuthors } from '~/db/courses';
+import { importCourse } from '~/db/course-import.server';
+import { CourseImportError, parseCourseImport } from '~/utils/course-import';
 import { createSchool } from '~/db/schools';
 import { createAuthor } from '~/db/authors';
 import { uploadToR2, generateContentKey } from '~/utils/r2.server';
@@ -12,8 +15,13 @@ import {
 } from '~/components/CourseCreationForm';
 import { motion } from 'motion/react';
 import { PlusCircle, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { CourseJsonImportForm } from '~/components/CourseJsonImportForm';
 import { v4 as uuidv4 } from 'uuid';
+
+export const loader = async ({ request }: Route.LoaderArgs) => ({
+  canImportJson: (await getUserFromRequest(request))?.isAdmin === true,
+});
 
 export const action = async ({ request }: Route.ActionArgs) => {
   const user = await getUserFromRequest(request);
@@ -23,12 +31,77 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
   try {
     const formData = await request.formData();
+    if (formData.get('intent') === 'import-json') {
+      if (!user.isAdmin) {
+        return data(
+          { error: 'Only admins can import courses from JSON.' },
+          { status: 403 },
+        );
+      }
+
+      const origin = request.headers.get('Origin');
+      if (origin && origin !== new URL(request.url).origin) {
+        return data(
+          { error: 'Import from the CourseXQuiz create page.' },
+          { status: 403 },
+        );
+      }
+
+      const rawPayload = formData.get('payload');
+      if (
+        typeof rawPayload !== 'string' ||
+        formData.getAll('payload').length !== 1
+      ) {
+        return data(
+          { error: 'Provide one course JSON payload.' },
+          { status: 400 },
+        );
+      }
+
+      try {
+        const courseId = await importCourse(
+          parseCourseImport(rawPayload),
+          user.id,
+        );
+        return data({ courseId });
+      } catch (error) {
+        if (error instanceof CourseImportError) {
+          return data({ error: error.message }, { status: error.status });
+        }
+        // The database constraint also covers two concurrent imports of the same code.
+        const cause = error instanceof Error ? error.cause : undefined;
+        if (
+          [error, cause].some(
+            (value) =>
+              value instanceof Error &&
+              value.message.includes('UNIQUE constraint failed: courses.code'),
+          )
+        ) {
+          return data(
+            { error: 'A course with this code already exists.' },
+            { status: 409 },
+          );
+        }
+        console.error('Course JSON import failed:', error);
+        return data(
+          { error: 'Import failed. No course records were saved.' },
+          { status: 500 },
+        );
+      }
+    }
+
     const courseDataStr = formData.get('courseData');
     if (!courseDataStr) {
       return data({ error: 'Missing course data' }, { status: 400 });
     }
 
     const courseData = JSON.parse(courseDataStr as string) as CourseFormData;
+    let schoolLevel: ReturnType<typeof parseSchoolLevel>;
+    try {
+      schoolLevel = parseSchoolLevel(courseData.schoolLevel);
+    } catch (error) {
+      return data({ error: (error as Error).message }, { status: 400 });
+    }
     const file = formData.get('file') as File | null;
     const thumbnail = formData.get('thumbnail') as File | null;
 
@@ -123,6 +196,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       authorId: primaryAuthorId,
       thumbnailKey: finalThumbnailKey,
       level: courseData.level || 'Beginner',
+      schoolLevel,
       category: courseData.category || 'General',
       status: 'pending',
       createdBy: user.id,
@@ -159,10 +233,15 @@ export const action = async ({ request }: Route.ActionArgs) => {
 };
 
 export default function CreateCoursePage() {
+  const { canImportJson } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
+  const [method, setMethod] = useState<'pdf' | 'json'>('pdf');
+  const [submittedMethod, setSubmittedMethod] = useState<'pdf' | 'json'>('pdf');
   const isSubmitting = fetcher.state !== 'idle';
   const submitError =
-    fetcher.data && 'error' in fetcher.data ? fetcher.data.error : null;
+    submittedMethod === method && fetcher.data && 'error' in fetcher.data
+      ? fetcher.data.error
+      : null;
 
   useEffect(() => {
     if (fetcher.data && 'courseId' in fetcher.data) {
@@ -186,7 +265,22 @@ export default function CreateCoursePage() {
       form.append('thumbnail', thumbnail);
     }
 
+    setSubmittedMethod('pdf');
     fetcher.submit(form, { method: 'POST', encType: 'multipart/form-data' });
+  };
+
+  const handleJsonSubmit = (payload: string) => {
+    if (!canImportJson || isSubmitting) {
+      return;
+    }
+    const form = new FormData();
+    form.set('intent', 'import-json');
+    form.set('payload', payload);
+    setSubmittedMethod('json');
+    fetcher.submit(form, {
+      method: 'POST',
+      encType: 'application/x-www-form-urlencoded',
+    });
   };
 
   return (
@@ -211,8 +305,35 @@ export default function CreateCoursePage() {
           </div>
         </div>
 
+        {canImportJson && (
+          <fieldset
+            disabled={isSubmitting}
+            className='mb-8 flex flex-wrap gap-2'
+          >
+            <legend className='mb-2 text-sm font-semibold text-black/70'>
+              Creation method
+            </legend>
+            {(['pdf', 'json'] as const).map((value) => (
+              <button
+                key={value}
+                type='button'
+                aria-pressed={method === value}
+                onClick={() => setMethod(value)}
+                className={`rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
+                  method === value
+                    ? 'border-[#5A5A40] bg-[#5A5A40] text-white'
+                    : 'border-black/15 bg-white text-[#343427]'
+                }`}
+              >
+                {value === 'pdf' ? 'Upload PDF' : 'Import JSON'}
+              </button>
+            ))}
+          </fieldset>
+        )}
+
         {submitError && (
           <motion.div
+            role='alert'
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             className='mb-8 rounded-2xl border border-red-200 bg-red-50 p-6 shadow-sm'
@@ -224,11 +345,18 @@ export default function CreateCoursePage() {
           </motion.div>
         )}
 
-        <CourseCreationForm
-          onSubmit={handleSubmit}
-          isSubmitting={isSubmitting}
-          submitError={submitError}
-        />
+        {canImportJson && method === 'json' ? (
+          <CourseJsonImportForm
+            onSubmit={handleJsonSubmit}
+            isSubmitting={isSubmitting}
+          />
+        ) : (
+          <CourseCreationForm
+            onSubmit={handleSubmit}
+            isSubmitting={isSubmitting}
+            submitError={submitError}
+          />
+        )}
       </motion.div>
     </div>
   );

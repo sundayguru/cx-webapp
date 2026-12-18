@@ -1,0 +1,1 @@
+ALTER TABLE `courses` ADD `school_level` text(50);

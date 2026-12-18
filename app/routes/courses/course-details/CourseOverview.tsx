@@ -126,11 +126,16 @@ export const CourseOverview = ({
             <BarChart size={20} />
           </div>
           <p className='text-xs font-bold tracking-[0.18em] text-black/35 uppercase'>
-            Level
+            Difficulty
           </p>
           <p className='mt-2 text-lg font-semibold text-[#1a1a1a]'>
             {course.level}
           </p>
+          {course.schoolLevel && (
+            <p className='mt-1 text-sm text-black/65'>
+              School level: {course.schoolLevel}
+            </p>
+          )}
         </div>
 
         <div className='rounded-[24px] border border-black/5 bg-[#f7f6ef] p-5'>
