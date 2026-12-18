@@ -36,6 +36,13 @@
       "when": 1797580715113,
       "tag": "0004_course_school_level",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797609221260,
+      "tag": "0005_course_publication_time",
+      "breakpoints": true
     }
   ]
 }

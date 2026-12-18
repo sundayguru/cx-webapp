@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from './connection';
 import { courses } from './schemas';
 
@@ -15,7 +15,19 @@ export const getPublicCourseSummaries = () =>
     .select(publicCourseColumns)
     .from(courses)
     .where(eq(courses.status, 'published'))
-    .orderBy(asc(courses.code));
+    .orderBy(sql`${courses.title} collate nocase`, asc(courses.code));
+
+export const getRecentlyPublishedCourses = () =>
+  getDb()
+    .select({ id: courses.id, code: courses.code, title: courses.title })
+    .from(courses)
+    .where(eq(courses.status, 'published'))
+    .orderBy(
+      desc(courses.publishedAt),
+      desc(courses.createdAt),
+      asc(courses.code),
+    )
+    .limit(5);
 
 export const getPublicCourseSummary = async (code: string) => {
   const [course] = await getDb()

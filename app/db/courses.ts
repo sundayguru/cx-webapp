@@ -1,4 +1,4 @@
-import { eq, and, like, or, SQL, asc, inArray } from 'drizzle-orm';
+import { eq, and, like, or, SQL, asc, inArray, sql } from 'drizzle-orm';
 import { getDb } from './connection';
 import {
   courses,
@@ -115,9 +115,14 @@ export const createCourse = async (
 export const publishCourse = async (courseId: string): Promise<boolean> => {
   try {
     const db = getDb();
+    const now = new Date().toISOString();
     await db
       .update(courses)
-      .set({ status: 'published', updatedAt: new Date().toISOString() })
+      .set({
+        status: 'published',
+        publishedAt: sql`case when ${courses.status} = 'published' then coalesce(${courses.publishedAt}, ${now}) else ${now} end`,
+        updatedAt: now,
+      })
       .where(eq(courses.id, courseId));
     return true;
   } catch (e) {
@@ -447,7 +452,7 @@ export const getCoursesWithPagination = async (
 
     // Get paginated courses
     const courseRows = await baseQuery
-      .orderBy(courses.createdAt)
+      .orderBy(sql`${courses.title} collate nocase`, asc(courses.code))
       .limit(pageSize)
       .offset(offset);
 
