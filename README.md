@@ -49,6 +49,17 @@ Create a production build:
 npm run build
 ```
 
+## Cloudflare staging
+
+Staging uses the `coursexquiz-staging` Worker, its own D1 database and R2 bucket, and staging-only Workflows. It does not use the production domain or data.
+
+1. Initialize the staging database: `npm run db:migrate:stage`.
+2. Build the staging Worker: `npm run build:stage`.
+3. Set a unique `JWT_SECRET` on the staging Worker with `wrangler secret put JWT_SECRET --config build/server/wrangler.json --name coursexquiz-staging`. Do not reuse the production secret.
+4. Deploy the build: `npm run deploy:stage`.
+
+Google sign-in and AI features require separate staging credentials if you want to test those integrations. Password sign-up and sign-in do not require them.
+
 ## Deployment
 
 Deployment is done using the Wrangler CLI.

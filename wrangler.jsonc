@@ -80,6 +80,46 @@
         "BASE_URL": "https://coursexquiz.com",
       },
     },
+    "staging": {
+      "name": "coursexquiz-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "routes": [],
+      "compatibility_flags": [
+        "nodejs_compat",
+        "nodejs_compat_populate_process_env",
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "coursexquiz-staging",
+          "database_id": "df3a407d-8ef5-4913-b980-d7ad024c822e",
+          "migrations_dir": "./drizzle",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "COURSE_CONTENT",
+          "bucket_name": "coursexquiz-staging",
+        },
+      ],
+      "workflows": [
+        {
+          "binding": "COURSE_PROCESSING_WORKFLOW",
+          "name": "coursexquiz-staging-processing",
+          "class_name": "CourseProcessingWorkflow",
+        },
+        {
+          "binding": "COURSE_UNIT_AUDIO_WORKFLOW",
+          "name": "coursexquiz-staging-unit-audio",
+          "class_name": "CourseUnitAudioWorkflow",
+        },
+      ],
+      "vars": {
+        "BASE_URL": "https://coursexquiz-staging.rallyard-com.workers.dev",
+        "REQUIRE_SESSION_SECRET": "true",
+      },
+    },
     "dev": {
       "name": "dev-coursexquiz",
       "d1_databases": [
