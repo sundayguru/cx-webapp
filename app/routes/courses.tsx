@@ -2,6 +2,8 @@ import type { Route } from './+types/courses';
 import { Link, useFetcher, useSubmit } from 'react-router';
 import { getUserFromRequest } from '~/utils/session.server';
 import { getCoursesWithPagination, getAllCourseMetadata } from '~/db/courses';
+import { getRecentlyPublishedCourses } from '~/db/public-courses.server';
+import { RecentlyPublishedCourses } from '~/components/RecentlyPublishedCourses';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   PlusCircle,
@@ -41,16 +43,28 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   };
 
   const pageSize = 12;
-  const result = await getCoursesWithPagination(
-    filters,
-    user?.isAdmin,
-    page,
-    pageSize,
-  );
-  const metadata = await getAllCourseMetadata();
+  const showRecent =
+    page === 1 &&
+    !search &&
+    !level &&
+    !category &&
+    !schoolId &&
+    !authorId &&
+    !filters.status &&
+    !mine;
+  const [result, metadata, recent] = await Promise.all([
+    getCoursesWithPagination(filters, user?.isAdmin, page, pageSize),
+    getAllCourseMetadata(),
+    showRecent ? getRecentlyPublishedCourses() : [],
+  ]);
 
   return {
     courses: result.courses,
+    recent: recent.map(({ id, code, title }) => ({
+      code,
+      title,
+      href: `/courses/${id}`,
+    })),
     user,
     filters: {
       search: search || '',
@@ -72,7 +86,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 };
 
 export default function CoursesPage({ loaderData }: Route.ComponentProps) {
-  const { courses, filters, metadata, user, pagination } = loaderData;
+  const { courses, filters, metadata, user, pagination, recent } = loaderData;
   const submit = useSubmit();
   const [showFilters, setShowFilters] = useState(false);
   const [loadedCourses, setLoadedCourses] = useState(courses);
@@ -409,6 +423,17 @@ export default function CoursesPage({ loaderData }: Route.ComponentProps) {
             </div>
           )}
         </div>
+      )}
+
+      <RecentlyPublishedCourses courses={recent} />
+
+      {loadedCourses.length > 0 && (
+        <h2 className='mt-8 mb-5 font-serif text-2xl sm:text-3xl'>
+          {hasActiveFilters ? 'Search results' : 'All courses'}{' '}
+          <span className='font-sans text-sm font-medium text-black/60'>
+            A–Z
+          </span>
+        </h2>
       )}
 
       {loadedCourses.length === 0 ? (

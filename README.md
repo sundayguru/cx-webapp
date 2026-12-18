@@ -130,3 +130,17 @@ after release. Staging continues to use `npm run deploy:stage`.
 ## Styling
 
 This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
+
+## Course publication time
+
+Apply `drizzle/0005_course_publication_time.sql` through the D1 migration
+workflow before deploying a build that uses the new column. Apply it in
+staging first, then to the production D1 database **before** merging the PR
+that triggers a production deploy. The additive migration is compatible
+with the preceding release.
+
+The two course lists highlight up to five published courses, newest first.
+For older courses, the migration recovers publication times from existing
+publication notifications where available. Courses without a recorded
+publication time are listed after those with one, newest creation first.
+Normal edits do not change the recorded publication time.

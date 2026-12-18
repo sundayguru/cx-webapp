@@ -1,7 +1,10 @@
 import type { Route } from './+types/catalog';
 import { ArrowDownRight, ArrowRight, BookOpen, Search } from 'lucide-react';
 import { Link } from 'react-router';
-import { getPublicCourseSummaries } from '~/db/public-courses.server';
+import {
+  getPublicCourseSummaries,
+  getRecentlyPublishedCourses,
+} from '~/db/public-courses.server';
 import {
   discoveryMeta,
   isDiscoveryHost,
@@ -9,6 +12,7 @@ import {
   publicCoursePath,
 } from '~/utils/discovery';
 import { PublicStudyHeader } from '~/components/PublicStudyHeader';
+import { RecentlyPublishedCourses } from '~/components/RecentlyPublishedCourses';
 
 const title = 'Course Catalogue: Study Guides & Practice Quizzes | CourseXQuiz';
 const description =
@@ -63,7 +67,15 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     );
   });
 
+  const recent =
+    query || category || level ? [] : await getRecentlyPublishedCourses();
+
   return {
+    recent: recent.map((course) => ({
+      code: course.code,
+      title: course.title,
+      href: publicCoursePath(course.code),
+    })),
     indexable: isDiscoveryHost(request.url),
     hasFilterParams: ['q', 'category', 'level'].some((key) =>
       searchParams.has(key),
@@ -104,7 +116,7 @@ const fieldStyle =
   'h-12 w-full min-w-0 rounded-xl border border-[#17322b]/20 bg-white px-3 text-sm text-[#17322b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3a7053]';
 
 export default function Catalog({ loaderData }: Route.ComponentProps) {
-  const { total, courses, categories, levels, filters } = loaderData;
+  const { total, courses, categories, levels, filters, recent } = loaderData;
   const isFiltered = Boolean(
     filters.query || filters.category || filters.level,
   );
@@ -210,6 +222,8 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
           )}
         </div>
 
+        <RecentlyPublishedCourses courses={recent} />
+
         <section
           id='course-results'
           aria-labelledby='results-heading'
@@ -227,7 +241,7 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
                 <p className='mt-1 text-sm text-[#486153]'>
                   {isFiltered
                     ? `${courses.length} of ${total} courses`
-                    : `${total} ${total === 1 ? 'course' : 'courses'} available`}
+                    : `${total} ${total === 1 ? 'course' : 'courses'} available · A–Z`}
                 </p>
               )}
             </div>

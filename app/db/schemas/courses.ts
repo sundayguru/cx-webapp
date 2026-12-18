@@ -27,6 +27,7 @@ export const courses = sqliteTable('courses', {
   contentType: text('content_type', { length: 100 }),
   contentSize: integer('content_size'),
   rawText: text('raw_text'),
+  publishedAt: text('published_at'),
   createdAt: text('created_at')
     .notNull()
     .default(sql`(CURRENT_TIMESTAMP)`),
