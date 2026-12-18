@@ -21,11 +21,10 @@ describe('Course JSON import', () => {
     ).value;
     expect(JSON.parse(example)).toEqual(COURSE_IMPORT_EXAMPLE);
     expect(JSON.parse(example).course).toMatchObject({
-      schoolId: expect.any(String),
-      authorIds: [expect.any(String), expect.any(String)],
+      schoolName: expect.any(String),
+      authorNames: [expect.any(String), expect.any(String)],
     });
-    screen.getByText('/api/schools?q=school-name');
-    screen.getByText('/api/authors?q=author-name');
+    screen.getByText('authorName', { selector: 'code' });
     fireEvent.change(screen.getByLabelText('Course JSON'), {
       target: { value: example },
     });

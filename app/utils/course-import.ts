@@ -33,8 +33,9 @@ export type CourseImport = {
     level?: string;
     schoolLevel?: string;
     category?: string;
-    schoolId?: string;
-    authorIds?: string[];
+    schoolName?: string;
+    authorName?: string;
+    authorNames?: string[];
     rawText?: string;
   };
   modules: {
@@ -54,8 +55,8 @@ export const COURSE_IMPORT_EXAMPLE = {
     level: 'Beginner',
     schoolLevel: '100 Level',
     category: 'Computer Science',
-    schoolId: 'REPLACE_WITH_SCHOOL_ID',
-    authorIds: ['REPLACE_WITH_AUTHOR_ID', 'REPLACE_WITH_SECOND_AUTHOR_ID'],
+    schoolName: 'Example University',
+    authorNames: ['Ada Okafor', 'Samuel Adeyemi'],
   },
   modules: [
     {
@@ -205,10 +206,14 @@ export const parseCourseImport = (raw: string): CourseImport => {
     'level',
     'schoolLevel',
     'category',
-    'schoolId',
-    'authorIds',
+    'schoolName',
+    'authorName',
+    'authorNames',
     'rawText',
   ]);
+  if (course.authorName !== undefined && course.authorNames !== undefined) {
+    fail('course', 'use either authorName or authorNames, not both.');
+  }
   let unitCount = 0;
   let questionCount = 0;
 
@@ -224,17 +229,14 @@ export const parseCourseImport = (raw: string): CourseImport => {
         MAX_SCHOOL_LEVEL_LENGTH,
       ),
       category: optionalText(course.category, 'course.category', 100),
-      schoolId: optionalText(course.schoolId, 'course.schoolId', 36),
-      authorIds:
-        course.authorIds === undefined
+      schoolName: optionalText(course.schoolName, 'course.schoolName', 255),
+      authorName: optionalText(course.authorName, 'course.authorName', 255),
+      authorNames:
+        course.authorNames === undefined
           ? undefined
-          : [
-              ...new Set(
-                arrayAt(course.authorIds, 'course.authorIds', 0, 50).map(
-                  (id, i) => stringAt(id, `course.authorIds[${i}]`, 36),
-                ),
-              ),
-            ],
+          : arrayAt(course.authorNames, 'course.authorNames', 0, 50).map(
+              (name, i) => stringAt(name, `course.authorNames[${i}]`, 255),
+            ),
       rawText: optionalText(course.rawText, 'course.rawText'),
     },
     modules: arrayAt(

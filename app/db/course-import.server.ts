@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 import { CourseImportError, type CourseImport } from '~/utils/course-import';
 import { getDb } from './connection';
@@ -25,46 +25,66 @@ const chunks = <T>(records: T[]) => {
   return batches;
 };
 
+type NamedTable = typeof schools | typeof authors;
+
+const nameMatches = (table: NamedTable, name: string) =>
+  sql`trim(${table.name}) COLLATE NOCASE = ${name}`;
+
+// Resolve inside the batch so concurrent imports can reuse records inserted
+// by the previous transaction. Prefer exact spelling if old variants coexist.
+const namedId = (table: NamedTable, name: string) =>
+  sql<string>`(SELECT ${table.id} FROM ${table}
+    WHERE ${nameMatches(table, name)}
+    ORDER BY (${table.name} = ${name}) DESC, ${table.id}
+    LIMIT 1)`;
+
+const ensureNamedRecord = (
+  db: ReturnType<typeof getDb>,
+  table: NamedTable,
+  name: string,
+  userId: string,
+) => {
+  const id = uuid();
+  const baseSlug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 200) || 'name';
+  // Distinct names can produce the same slug, especially with punctuation.
+  const slug = `${baseSlug}-${id}`;
+  return db.insert(table).select(sql`
+    SELECT ${id}, ${name}, ${slug}, ${userId}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE ${nameMatches(table, name)})
+  `);
+};
+
 export const importCourse = async (
   payload: CourseImport,
   userId: string,
   db = getDb(),
 ): Promise<string> => {
-  const { authorIds = [], schoolId, ...details } = payload.course;
+  const { authorName, authorNames, schoolName, ...details } = payload.course;
+  const seenNames = new Set<string>();
+  const names = (authorNames ?? (authorName ? [authorName] : [])).filter(
+    (name) => {
+      // Match SQLite NOCASE folding so references cannot duplicate.
+      const key = name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+      if (seenNames.has(key)) {
+        return false;
+      }
+      seenNames.add(key);
+      return true;
+    },
+  );
 
-  const [matches, matchingSchool, matchingAuthors] = await Promise.all([
-    db
-      .select({ id: courses.id })
-      .from(courses)
-      .where(eq(courses.code, details.code))
-      .limit(1),
-    schoolId
-      ? db
-          .select({ id: schools.id })
-          .from(schools)
-          .where(eq(schools.id, schoolId))
-          .limit(1)
-      : [],
-    authorIds.length
-      ? db
-          .select({ id: authors.id })
-          .from(authors)
-          .where(inArray(authors.id, authorIds))
-      : [],
-  ]);
-
-  if (matches.length) {
+  const existing = await db
+    .select({ id: courses.id })
+    .from(courses)
+    .where(eq(courses.code, details.code))
+    .limit(1);
+  if (existing.length) {
     throw new CourseImportError('A course with this code already exists.', 409);
-  }
-  if (schoolId && !matchingSchool.length) {
-    throw new CourseImportError('course.schoolId: school not found.');
-  }
-  const knownAuthors = new Set(matchingAuthors.map(({ id }) => id));
-  const unknownAuthorIndex = authorIds.findIndex((id) => !knownAuthors.has(id));
-  if (unknownAuthorIndex !== -1) {
-    throw new CourseImportError(
-      `course.authorIds[${unknownAuthorIndex}]: author not found.`,
-    );
   }
 
   const courseId = uuid();
@@ -96,19 +116,29 @@ export const importCourse = async (
     });
   });
 
+  const courseInsert = db.insert(courses).values({
+    ...details,
+    id: courseId,
+    schoolId: schoolName ? namedId(schools, schoolName) : undefined,
+    authorId: names[0] ? namedId(authors, names[0]) : undefined,
+    status: 'pending',
+    createdBy: userId,
+  });
+  const referenceWrites = [
+    ...(schoolName ? [ensureNamedRecord(db, schools, schoolName, userId)] : []),
+    ...names.map((name) => ensureNamedRecord(db, authors, name, userId)),
+  ];
+  const first = referenceWrites.at(0);
   await db.batch([
-    db.insert(courses).values({
-      ...details,
-      id: courseId,
-      schoolId,
-      authorId: authorIds[0],
-      status: 'pending',
-      createdBy: userId,
-    }),
-    ...chunks(authorIds).map((ids) =>
+    first ?? courseInsert,
+    ...referenceWrites.slice(1),
+    ...(first ? [courseInsert] : []),
+    ...chunks(names).map((group) =>
       db
         .insert(courseAuthors)
-        .values(ids.map((authorId) => ({ courseId, authorId }))),
+        .values(
+          group.map((name) => ({ courseId, authorId: namedId(authors, name) })),
+        ),
     ),
     ...chunks(moduleRows).map((rows) => db.insert(modules).values(rows)),
     ...chunks(unitRows).map((rows) => db.insert(units).values(rows)),

@@ -18,12 +18,12 @@ describe('course JSON import', () => {
 
   it('preserves order and supports unlabeled drafts without an image', () => {
     const payload = structuredClone(COURSE_IMPORT_EXAMPLE);
-    const { schoolId, authorIds, ...course } = payload.course;
-    expect(schoolId).toBeTruthy();
-    expect(authorIds).toHaveLength(2);
+    const { schoolName, authorNames, ...course } = payload.course;
+    expect(schoolName).toBeTruthy();
+    expect(authorNames).toHaveLength(2);
     expect(parse({ ...payload, course }).course).toMatchObject({
-      schoolId: undefined,
-      authorIds: undefined,
+      schoolName: undefined,
+      authorNames: undefined,
     });
     payload.modules.push({ ...payload.modules[0], title: 'Second module' });
     payload.modules[1].units.push({
@@ -54,6 +54,36 @@ describe('course JSON import', () => {
         }),
       ).toThrow('course: contains an unsupported field');
     }
+  });
+
+  it('accepts a single author name or multiple author names, but not both', () => {
+    const { authorNames, ...course } = COURSE_IMPORT_EXAMPLE.course;
+    expect(authorNames).toHaveLength(2);
+    expect(
+      parse({
+        ...COURSE_IMPORT_EXAMPLE,
+        course: {
+          ...course,
+          schoolName: ' Example University ',
+          authorName: ' Ada Okafor ',
+        },
+      }).course,
+    ).toMatchObject({
+      schoolName: 'Example University',
+      authorName: 'Ada Okafor',
+    });
+    expect(() =>
+      parse({
+        ...COURSE_IMPORT_EXAMPLE,
+        course: { ...course, authorNames, authorName: 'Ada Okafor' },
+      }),
+    ).toThrow('not both');
+    expect(() =>
+      parse({
+        ...COURSE_IMPORT_EXAMPLE,
+        course: { ...course, authorNames: ['  '] },
+      }),
+    ).toThrow('course.authorNames[0]');
   });
 
   it('keeps the optional school level separate from difficulty', () => {
