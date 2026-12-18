@@ -6,9 +6,14 @@ import {
 } from '@react-router/dev/routes';
 
 export default [
+  index('routes/home.tsx'),
+  route('catalog', 'routes/catalog.tsx'),
+  route('catalog/:code', 'routes/catalog.$code.tsx'),
+  route('robots.txt', 'routes/discovery-robots.ts'),
+  route('sitemap.xml', 'routes/discovery-sitemap.ts'),
+
   // Public auth routes
   layout('./routes/layouts/PublicLayout.ts', [
-    index('routes/home.tsx'),
     route('privacy', 'routes/privacy.tsx'),
     route('terms', 'routes/terms.tsx'),
     route('auth/login', 'routes/auth/login.tsx'),

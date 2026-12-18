@@ -1,3 +1,5 @@
+import type { Route } from './+types/home';
+import { discoveryMeta, isDiscoveryHost, SITE_ORIGIN } from '~/utils/discovery';
 import { motion } from 'motion/react';
 import {
   GraduationCap,
@@ -9,10 +11,31 @@ import {
   Users,
   Brain,
   ChartLine,
-  User,
 } from 'lucide-react';
 import { useUser } from '~/utils/useUser';
 import { Link } from 'react-router';
+
+export const loader = ({ request }: Route.LoaderArgs) => ({
+  indexable: isDiscoveryHost(request.url),
+});
+
+export const meta: Route.MetaFunction = ({ loaderData }) =>
+  discoveryMeta({
+    title:
+      'CourseXQuiz | University Study Guides & Practice Quizzes for Nigeria',
+    description:
+      'Study with bite-sized university lessons, practice quizzes and progress tracking. Browse courses aligned with the Nigerian university curriculum, including NOUN.',
+    path: '/',
+    indexable: loaderData?.indexable ?? false,
+  });
+
+const websiteData = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'CourseXQuiz',
+  url: SITE_ORIGIN,
+  inLanguage: 'en',
+});
 
 export default function LandingPage() {
   const { user } = useUser();
@@ -34,12 +57,13 @@ export default function LandingPage() {
 
   return (
     <div className='min-h-screen overflow-x-hidden bg-[#f5f5f0]'>
+      <script type='application/ld+json'>{websiteData}</script>
       {/* Hero Section */}
       <section className='relative px-4 pt-20 pb-32'>
         <div className='mx-auto max-w-7xl'>
           <motion.div
             variants={containerVariants}
-            initial='hidden'
+            initial={false}
             animate='visible'
             className='relative z-10 text-center'
           >
@@ -48,24 +72,28 @@ export default function LandingPage() {
               className='mb-8 inline-flex items-center gap-2 rounded-full bg-[#5A5A40]/10 px-4 py-2 text-sm font-bold text-[#5A5A40]'
             >
               <Sparkles size={16} />
-              <span>AI-Powered Learning Revolution</span>
+              <span>Independent university study platform</span>
             </motion.div>
 
             <motion.h1
               variants={itemVariants}
               className='mb-8 font-serif text-6xl leading-tight tracking-tight text-[#1a1a1a] md:text-8xl'
             >
-              Illuminate Your <br />
-              <span className='text-[#5A5A40] italic'>Path to Knowledge</span>
+              University study guides <br />
+              <span className='text-[#5A5A40] italic'>
+                and practice quizzes
+              </span>
             </motion.h1>
 
             <motion.p
               variants={itemVariants}
               className='mx-auto mb-12 max-w-2xl font-serif text-xl leading-relaxed text-black/60'
             >
-              CourseXQuiz transforms raw materials into immersive learning
-              experiences. Upload a PDF, and watch as our AI crafts a
-              personalized curriculum, quizzes, and narrations.
+              Study Nigerian university subjects with structured lessons,
+              practice quizzes and progress tracking. The catalogue includes
+              courses aligned with National Open University of Nigeria (NOUN)
+              topics. CourseXQuiz is independent and is not affiliated with
+              NOUN.
             </motion.p>
 
             <motion.div
@@ -80,13 +108,21 @@ export default function LandingPage() {
                 <ArrowRight className='transition-transform group-hover:translate-x-1' />
               </Link>
               <Link
-                to={'/auth/login'}
+                to='/catalog'
                 className='flex items-center gap-3 font-bold text-[#1a1a1a] transition-colors hover:text-[#5A5A40]'
               >
-                <User size={24} />
-                Login
+                <BookOpen size={24} />
+                Browse courses
               </Link>
             </motion.div>
+            {!user?.id && (
+              <Link
+                to='/auth/login'
+                className='mt-5 inline-block font-semibold text-[#5A5A40] underline'
+              >
+                Sign in
+              </Link>
+            )}
           </motion.div>
         </div>
       </section>
@@ -151,8 +187,9 @@ export default function LandingPage() {
                 className='group rounded-[32px] border border-black/5 p-8 transition-all hover:border-[#5A5A40]/20 hover:bg-[#f5f5f0]/30'
               >
                 <div
-                  className={`${feature.color
-                    } mb-6 flex h-14 w-14 items-center justify-center rounded-2xl transition-transform group-hover:scale-110`}
+                  className={`${
+                    feature.color
+                  } mb-6 flex h-14 w-14 items-center justify-center rounded-2xl transition-transform group-hover:scale-110`}
                 >
                   <feature.icon size={28} />
                 </div>
@@ -236,8 +273,8 @@ export default function LandingPage() {
               Ready to start your journey?
             </h2>
             <p className='mx-auto mb-12 max-w-2xl font-serif text-xl text-white/60 italic'>
-              Join thousands of learners who are already illuminating their path
-              to knowledge with CourseXQuiz.
+              Choose a course, practice what you have learned, and track your
+              progress.
             </p>
             <Link
               to='/auth/register'
@@ -257,9 +294,15 @@ export default function LandingPage() {
             <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-[#5A5A40]'>
               <GraduationCap className='text-white' size={24} />
             </div>
-            <img src="/logo.svg" className="w-30" alt="CourseX" />
+            <img src='/logo.svg' className='w-30' alt='CourseX' />
           </div>
           <div className='flex gap-12 text-sm font-bold tracking-widest text-black/40 uppercase'>
+            <Link
+              to='/catalog'
+              className='transition-colors hover:text-[#5A5A40]'
+            >
+              Course catalogue
+            </Link>
             <Link
               to='/privacy'
               className='transition-colors hover:text-[#5A5A40]'
