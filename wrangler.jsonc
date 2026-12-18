@@ -50,6 +50,10 @@
   "env": {
     "production": {
       "name": "prod-coursexquiz",
+      "compatibility_flags": [
+        "nodejs_compat",
+        "nodejs_compat_populate_process_env",
+      ],
       "d1_databases": [
         {
           "binding": "DB",
@@ -78,6 +82,7 @@
       ],
       "vars": {
         "BASE_URL": "https://coursexquiz.com",
+        "REQUIRE_SESSION_SECRET": "true",
       },
     },
     "staging": {
