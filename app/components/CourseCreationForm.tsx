@@ -579,13 +579,17 @@ export const CourseCreationForm = ({
     setStep((prev) => Math.max(prev - 1, 1));
   };
 
+  const requiresSchool = mode === 'create' || Boolean(initialData?.schoolId);
+  const requiresAuthor =
+    mode === 'create' || Boolean(initialData?.authors.length);
+
   const canProceedToNext = () => {
     return (
       formData.title &&
       formData.code &&
       formData.description &&
-      formData.schoolId &&
-      formData.authors.length > 0
+      (!requiresSchool || Boolean(formData.schoolId)) &&
+      (!requiresAuthor || formData.authors.length > 0)
     );
   };
 

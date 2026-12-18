@@ -90,12 +90,17 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
     const thumbnailFile =
       thumbnail instanceof File && thumbnail.size > 0 ? thumbnail : null;
 
+    const hasExistingAuthors =
+      existingCourseData.authors.length > 0 ||
+      Boolean(existingCourseData.author);
+
     if (
       !courseData.title ||
       !courseData.code ||
       !courseData.description ||
-      !courseData.schoolId ||
-      courseData.authors.length === 0
+      (existingCourseData.course.schoolId && !courseData.schoolId) ||
+      !Array.isArray(courseData.authors) ||
+      (hasExistingAuthors && courseData.authors.length === 0)
     ) {
       return data({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -108,9 +113,9 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       );
     }
 
-    let finalSchoolId = courseData.schoolId;
-    if (courseData.isNewSchool) {
-      const newSchool = await createSchool(courseData.schoolId, user.id);
+    let finalSchoolId = courseData.schoolId || null;
+    if (courseData.isNewSchool && finalSchoolId) {
+      const newSchool = await createSchool(finalSchoolId, user.id);
       if (!newSchool) {
         return data({ error: 'Failed to create new school' }, { status: 500 });
       }
@@ -137,7 +142,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
     }
 
     const finalAuthorIds = resolvedAuthors.map((author) => author.id);
-    const primaryAuthorId = finalAuthorIds[0];
+    const primaryAuthorId = finalAuthorIds[0] ?? null;
 
     let thumbnailKey = existingCourseData.course.thumbnailKey;
     if (thumbnailFile) {

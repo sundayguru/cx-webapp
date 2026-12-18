@@ -45,10 +45,10 @@ Your application will be available at `http://localhost:5173`.
 
 ## Building for Production
 
-Create a production build:
+Create a production-targeted build without deploying:
 
 ```bash
-npm run build
+npm run build:production
 ```
 
 ## Cloudflare staging
@@ -62,27 +62,70 @@ Staging uses the `coursexquiz-staging` Worker, its own D1 database and R2 bucket
 
 Google sign-in and AI features require separate staging credentials if you want to test those integrations. Password sign-up and sign-in do not require them.
 
-## Deployment
+## Production release
 
-Deployment is done using the Wrangler CLI.
+Cloudflare Workers Builds normally releases production automatically from
+`main` only. Verify changes in staging before merging; production preview
+builds from other branches are disabled. The manual release is a fallback,
+not an additional step after a successful Cloudflare release.
 
-To build and deploy directly to production:
-
-```sh
-npm run deploy
-```
-
-To deploy a preview URL:
-
-```sh
-npx wrangler versions upload
-```
-
-You can then promote a version to production after verification or roll it out progressively.
+For a manual release, use a checkout on `main` with no staged or unstaged
+tracked changes. Its commit must exactly match a fresh read of `origin/main`.
+Make sure your `origin` is the official CourseXQuiz GitHub repository, then use
+your normal Git and Cloudflare release credentials:
 
 ```sh
-npx wrangler versions deploy
+git switch main
+git pull --ff-only origin main
+npm ci
+npm run deploy:production
 ```
+
+`npm run deploy` is an alias for the same guarded release. The command builds
+for production, rechecks the source, then deploys `prod-coursexquiz` using
+`build/server/wrangler.json` with `--keep-vars`. It does not run migrations.
+
+### Upload a version before activating it
+
+Use the same production source rules when uploading a version without shifting
+live traffic:
+
+```sh
+npm run check:production &&
+  RELEASE_COMMIT="$(git rev-parse HEAD)" &&
+  npm run build:production &&
+  npm run check:production &&
+  test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT" &&
+  npx --no-install wrangler versions upload --config build/server/wrangler.json --tag "$RELEASE_COMMIT"
+```
+
+Record the returned version ID, then verify the preview and required bindings
+against the active production version. The pinned Wrangler does not expose
+`--keep-vars` on `versions upload`; do not activate a version missing production
+variables or bindings. The direct fallback above passes `--keep-vars`.
+
+From the same checkout, confirm the local commit still matches current
+`origin/main`, the version tag matches the full release commit, and the config
+targets `prod-coursexquiz`:
+
+```sh
+npm run check:production &&
+  test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT" &&
+  npx --no-install wrangler versions view "$VERSION_ID" --config build/server/wrangler.json
+```
+
+Only after those checks and release approval, activate the verified version:
+
+```sh
+npm run check:production &&
+  test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT" &&
+  npx --no-install wrangler versions deploy "$VERSION_ID@100%" --config build/server/wrangler.json
+```
+
+If `main` advances before activation, rebuild and upload from the new current
+`main`. Do not activate a version built from staging, a feature branch, or a
+stale checkout. Verify the active deployment and run the live smoke checks
+after release. Staging continues to use `npm run deploy:stage`.
 
 ## Styling
 

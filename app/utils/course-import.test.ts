@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COURSE_IMPORT_EXAMPLE,
+  COURSE_IMPORT_LIMITS,
   MAX_COURSE_IMPORT_BYTES,
   parseCourseImport,
 } from './course-import';
@@ -137,6 +138,50 @@ describe('course JSON import', () => {
       '  KEYBOARD',
     ];
     expect(() => parse(payload)).toThrow('each option must be different');
+  });
+
+  const largeCourse = (unitCount: number) => ({
+    ...COURSE_IMPORT_EXAMPLE,
+    modules: Array.from(
+      { length: Math.ceil(unitCount / 10) },
+      (_, moduleIndex) => ({
+        title: `Module ${moduleIndex + 1}`,
+        units: Array.from(
+          { length: Math.min(10, unitCount - moduleIndex * 10) },
+          (_, unitIndex) => ({
+            title: `Unit ${unitIndex + 1}`,
+            questions: Array.from({ length: 40 }, (_, questionIndex) => ({
+              question: `Practice question ${questionIndex + 1}`,
+              questionType: 'openText',
+              answer: 'Practice answer',
+            })),
+          }),
+        ),
+      }),
+    ),
+  });
+
+  it.each([28, 37, 40])('imports all questions in %i units', (unitCount) => {
+    const units = parse(largeCourse(unitCount)).modules.flatMap(
+      ({ units }) => units,
+    );
+    expect(units).toHaveLength(unitCount);
+    expect(units.every(({ questions }) => questions.length === 40)).toBe(true);
+    expect(units.flatMap(({ questions }) => questions)).toHaveLength(
+      unitCount * 40,
+    );
+  });
+
+  it('rejects one question above the course-wide limit across modules', () => {
+    const payload = largeCourse(40);
+    payload.modules[3].units[9].questions.push({
+      question: 'One extra question',
+      questionType: 'openText',
+      answer: 'Practice answer',
+    });
+    expect(() => parse(payload)).toThrow(
+      `maximum ${COURSE_IMPORT_LIMITS.questions} questions per import`,
+    );
   });
 
   it('limits payload size in UTF-8 bytes', () => {

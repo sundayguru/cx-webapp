@@ -1,3 +1,4 @@
+import { canViewCourse } from '~/utils/course-visibility';
 import type { Route } from './+types/$id.community';
 import { data, useFetcher, Link } from 'react-router';
 import { motion } from 'motion/react';
@@ -36,7 +37,7 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
   }
 
   const courseData = await getCourseById(courseId);
-  if (!courseData) {
+  if (!courseData || !canViewCourse(courseData.course, user)) {
     return data({ error: 'Course not found' }, { status: 404 });
   }
 
@@ -75,9 +76,13 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
     return data({ error: 'Course ID missing' }, { status: 400 });
   }
 
-  const enrolled = await isUserEnrolled(courseId, user.id);
   const courseData = await getCourseById(courseId);
-  if (!enrolled && courseData?.course.createdBy !== user.id) {
+  if (!courseData || !canViewCourse(courseData.course, user)) {
+    return data({ error: 'Course not found' }, { status: 404 });
+  }
+
+  const enrolled = await isUserEnrolled(courseId, user.id);
+  if (!enrolled && courseData.course.createdBy !== user.id) {
     return data(
       { error: 'Must be enrolled to perform this action' },
       { status: 403 },

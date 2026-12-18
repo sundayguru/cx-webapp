@@ -1,3 +1,4 @@
+import { canViewCourse } from '~/utils/course-visibility';
 import type { Route } from './+types/$id.units.$unitId';
 import { data, Link, useFetcher } from 'react-router';
 import { isUnitBookmarked } from '~/db/bookmarks';
@@ -60,7 +61,7 @@ import {
 } from '~/utils/quiz-session';
 import { getChatHistoryByUnitId } from '~/db/chat-history';
 import type { SelectChatMessage } from '~/db/schemas';
-import { getYouTubeEmbedUrl } from '~/utils/video';
+import { UnitLessonView } from '~/components/UnitLessonView';
 import * as analytics from '~/utils/analytics';
 
 type CourseModuleWithUnits = SelectModule & {
@@ -130,7 +131,7 @@ export const loader = async ({
 
   const courseData = await getCourseById(courseId);
 
-  if (!courseData) {
+  if (!courseData || !canViewCourse(courseData.course, user)) {
     throw data({ error: 'Course not found' }, { status: 404 });
   }
 
@@ -166,7 +167,10 @@ export const loader = async ({
   const bookmarked = user ? await isUnitBookmarked(user.id, unitId) : false;
 
   return {
-    course: courseData,
+    course:
+      user?.isAdmin === true
+        ? courseData
+        : { ...courseData, course: { ...courseData.course, contentKey: null } },
     modules,
     currentUnit: flattenedUnits[currentUnitIndex],
     previousUnit: flattenedUnits[currentUnitIndex - 1] ?? null,
@@ -195,7 +199,17 @@ const UnitPageContent = ({
   chatHistory,
   isBookmarked: initialIsBookmarked,
 }: LoaderData) => {
-  const [mode, setMode] = useState<'text' | 'audio' | 'video' | 'quiz'>('text');
+  const [mode, setMode] = useState<'lesson' | 'quiz'>('lesson');
+  const lessonTab = useRef<HTMLButtonElement>(null);
+  const quizTab = useRef<HTMLButtonElement>(null);
+  const unitScroller = useRef<HTMLDivElement>(null);
+
+  const selectUnitView = (next: 'lesson' | 'quiz') => {
+    if (next === mode) return;
+    setMode(next);
+    if (unitScroller.current) unitScroller.current.scrollTop = 0;
+  };
+
   const [showChat, setShowChat] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -274,10 +288,6 @@ const UnitPageContent = ({
   );
 
   const isCompleted = currentUnit.isComplete === 1;
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const currentUnitVideoEmbedUrl = currentUnit.videoUrl
-    ? getYouTubeEmbedUrl(currentUnit.videoUrl)
-    : null;
   const [quizPerformanceState, setQuizPerformanceState] =
     useState(quizPerformance);
   const googleVoiceResult = googleVoicesFetcher.data as
@@ -902,7 +912,7 @@ const UnitPageContent = ({
   };
 
   const launchTakeQuiz = () => {
-    setMode('quiz');
+    selectUnitView('quiz');
     setShowMoreMenu(false);
     startQuiz();
   };
@@ -1048,77 +1058,76 @@ const UnitPageContent = ({
         <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
           <div className='sticky top-0 z-10 flex flex-col gap-3 border-b border-black/5 bg-white/90 px-4 py-3 backdrop-blur-md md:px-8 xl:h-16 xl:flex-row xl:items-center xl:justify-between xl:py-0'>
             <div className='min-w-0'>
-              <div className='flex w-full gap-1 overflow-x-auto rounded-2xl bg-black/5 p-1'>
+              <div
+                role='tablist'
+                aria-label='Unit views'
+                className='flex w-full gap-1 rounded-2xl bg-black/5 p-1 sm:w-fit'
+                onKeyDown={(event) => {
+                  let next: 'lesson' | 'quiz';
+                  switch (event.key) {
+                    case 'ArrowLeft':
+                    case 'ArrowRight':
+                      next = mode === 'lesson' ? 'quiz' : 'lesson';
+                      break;
+                    case 'Home':
+                      next = 'lesson';
+                      break;
+                    case 'End':
+                      next = 'quiz';
+                      break;
+                    default:
+                      return;
+                  }
+                  event.preventDefault();
+                  selectUnitView(next);
+                  (next === 'lesson' ? lessonTab : quizTab).current?.focus();
+                }}
+              >
                 <button
-                  onClick={() => setMode('text')}
+                  type='button'
+                  id='unit-lesson-tab'
+                  ref={lessonTab}
+                  role='tab'
+                  aria-selected={mode === 'lesson'}
+                  aria-controls='unit-lesson-panel'
+                  tabIndex={mode === 'lesson' ? 0 : -1}
+                  onClick={() => selectUnitView('lesson')}
                   className={cx(
-                    'flex shrink-0 items-center justify-center rounded-xl px-3 py-2 text-sm font-medium transition-all md:px-4',
-                    mode === 'text'
+                    'flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#5A5A40] sm:flex-none md:px-4',
+                    mode === 'lesson'
                       ? 'bg-white text-[#1a1a1a] shadow-sm'
-                      : 'text-black/40',
+                      : 'text-black/60 hover:text-[#1a1a1a]',
                   )}
                 >
-                  <span className='flex items-center gap-2'>
-                    <FileText size={16} />
-                    Text
-                  </span>
+                  <FileText size={16} aria-hidden='true' />
+                  Lesson
                 </button>
                 <button
+                  type='button'
+                  id='unit-quiz-tab'
+                  ref={quizTab}
+                  role='tab'
+                  aria-selected={mode === 'quiz'}
+                  aria-controls='unit-quiz-panel'
+                  tabIndex={mode === 'quiz' ? 0 : -1}
                   onClick={() => {
-                    setMode('audio');
-                    audioRef.current?.load();
-                    analytics.trackListenWatch(currentUnit.title, 'listen');
-                  }}
-                  className={cx(
-                    'flex shrink-0 items-center justify-center rounded-xl px-3 py-2 text-sm font-medium transition-all md:px-4',
-                    mode === 'audio'
-                      ? 'bg-white text-[#1a1a1a] shadow-sm'
-                      : 'text-black/40',
-                  )}
-                >
-                  <span className='flex items-center gap-2'>
-                    <Volume2 size={16} />
-                    Audio
-                  </span>
-                </button>
-                <button
-                  onClick={() => {
-                    setMode('video');
-                    analytics.trackListenWatch(currentUnit.title, 'watch');
-                  }}
-                  className={cx(
-                    'flex shrink-0 items-center justify-center rounded-xl px-3 py-2 text-sm font-medium transition-all md:px-4',
-                    mode === 'video'
-                      ? 'bg-white text-[#1a1a1a] shadow-sm'
-                      : 'text-black/40',
-                  )}
-                >
-                  <span className='flex items-center gap-2'>
-                    <Play size={16} />
-                    Video
-                  </span>
-                </button>
-                <button
-                  onClick={() => {
-                    setMode('quiz');
+                    selectUnitView('quiz');
                     analytics.trackQuizStart(currentUnit.title);
                   }}
                   className={cx(
-                    'flex shrink-0 items-center justify-center rounded-xl px-3 py-2 text-sm font-medium transition-all md:px-4',
+                    'flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#5A5A40] sm:flex-none md:px-4',
                     mode === 'quiz'
                       ? 'bg-white text-[#1a1a1a] shadow-sm'
-                      : 'text-black/40',
+                      : 'text-black/60 hover:text-[#1a1a1a]',
                   )}
                 >
-                  <span className='flex items-center gap-2'>
-                    <HelpCircle size={16} />
-                    Quiz
-                    {quizzes.length > 0 && (
-                      <span className='ml-1 rounded-full bg-[#5A5A40] px-1.5 py-0.5 text-[10px] text-white'>
-                        {quizzes.length}
-                      </span>
-                    )}
-                  </span>
+                  <HelpCircle size={16} aria-hidden='true' />
+                  Quizzes
+                  {quizzes.length > 0 && (
+                    <span className='rounded-full bg-[#5A5A40] px-1.5 py-0.5 text-[10px] text-white'>
+                      {quizzes.length}
+                    </span>
+                  )}
                 </button>
               </div>
             </div>
@@ -1143,8 +1152,9 @@ const UnitPageContent = ({
                 <CheckCircle size={18} />
                 {isCompleted ? 'Completed' : 'Complete'}
               </button>
-              {course?.course.contentKey ? (
+              {isInstructor && course?.course.contentKey ? (
                 <button
+                  aria-label='View course material'
                   onClick={() => setShowCourseMaterialModal(true)}
                   className='inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2 text-sm font-medium text-black/60 transition-all hover:bg-black/5'
                 >
@@ -1299,7 +1309,10 @@ const UnitPageContent = ({
           </div>
 
           <div className='flex min-h-0 flex-1 overflow-hidden'>
-            <div className='min-w-0 flex-1 overflow-y-auto p-6 md:min-h-0 md:p-10 xl:p-12'>
+            <div
+              ref={unitScroller}
+              className='min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:min-h-0 md:p-10 xl:p-12'
+            >
               <div className='mx-auto max-w-4xl'>
                 <div className='mb-8 flex flex-wrap items-center gap-3 text-sm text-black/40'>
                   <Link
@@ -1314,179 +1327,53 @@ const UnitPageContent = ({
                   <span className='text-black/60'>{currentUnit.title}</span>
                 </div>
 
-                <div className='mb-10 flex flex-wrap items-end justify-between gap-6'>
+                <div className='mb-6 flex flex-wrap items-end justify-between gap-6 sm:mb-8'>
                   <div>
                     <p className='mb-3 text-[11px] font-bold tracking-[0.24em] text-[#5A5A40] uppercase'>
                       Module {currentUnit.moduleIndex + 1} • Unit{' '}
                       {currentUnit.unitIndex + 1}
                     </p>
+                    <h1 className='font-serif text-3xl leading-tight text-[#1a1a1a] sm:text-4xl'>
+                      {currentUnit.title}
+                    </h1>
                   </div>
                 </div>
 
-                <AnimatePresence mode='wait'>
-                  {mode === 'text' ? (
-                    <motion.div
-                      key='text'
-                      initial={{ opacity: 0, y: 18 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -18 }}
-                      className='rounded-[32px] border border-black/5 bg-white p-8 shadow-sm'
+                <div
+                  id='unit-lesson-panel'
+                  role='tabpanel'
+                  aria-labelledby='unit-lesson-tab'
+                  tabIndex={0}
+                  hidden={mode !== 'lesson'}
+                >
+                  {mode === 'lesson' && (
+                    <UnitLessonView
+                      title={currentUnit.title}
+                      audioUrl={currentUnit.audioUrl}
+                      videoUrl={currentUnit.videoUrl}
+                      onPlayback={(kind) =>
+                        analytics.trackListenWatch(currentUnit.title, kind)
+                      }
                     >
-                      <div className='lesson-markdown'>
-                        <Markdown
-                          remarkPlugins={[remarkMath]}
-                          rehypePlugins={[rehypeKatex]}
-                        >
-                          {currentUnit.content ?? 'No content yet.'}
-                        </Markdown>
-                      </div>
-                    </motion.div>
-                  ) : null}
+                      <Markdown
+                        remarkPlugins={[remarkMath]}
+                        rehypePlugins={[rehypeKatex]}
+                      >
+                        {currentUnit.content ?? 'No content yet.'}
+                      </Markdown>
+                    </UnitLessonView>
+                  )}
+                </div>
 
-                  {mode === 'audio' ? (
-                    <motion.div
-                      key='audio'
-                      initial={{ opacity: 0, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      className='rounded-[36px] border border-black/5 bg-[#f5f5f0] p-6 md:p-8'
-                    >
-                      {currentUnit.audioUrl ? (
-                        <div className='mx-auto flex min-h-[28rem] max-w-3xl flex-col justify-center'>
-                          <div className='mb-8 flex flex-col items-center text-center'>
-                            <div className='mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-[#5A5A40] text-white shadow-xl shadow-[#5A5A40]/20'>
-                              <Volume2 size={38} />
-                            </div>
-                            <h2 className='font-serif text-3xl text-[#1a1a1a]'>
-                              Listening Mode
-                            </h2>
-                            <p className='mt-3 max-w-xl text-sm leading-7 text-black/50'>
-                              Listen to the prepared narration for this unit.
-                            </p>
-                          </div>
-
-                          <div className='rounded-[32px] border border-black/5 bg-white p-6 shadow-sm'>
-                            <div className='mb-6 flex items-center justify-between gap-4'>
-                              <div>
-                                <p className='text-[11px] font-bold tracking-[0.24em] text-[#5A5A40] uppercase'>
-                                  Unit Audio
-                                </p>
-                                <p className='mt-2 text-lg font-semibold text-[#1a1a1a]'>
-                                  {currentUnit.title}
-                                </p>
-                              </div>
-                              <div className='hidden items-center gap-1 md:flex'>
-                                {[...Array(12)].map((_, index) => (
-                                  <span
-                                    key={index}
-                                    className='w-1 rounded-full bg-[#5A5A40]/35'
-                                    style={{
-                                      height: `${18 + ((index % 4) + 1) * 7}px`,
-                                    }}
-                                  />
-                                ))}
-                              </div>
-                            </div>
-
-                            <audio
-                              ref={audioRef}
-                              controls
-                              src={currentUnit.audioUrl}
-                              className='w-full'
-                            />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className='flex min-h-[28rem] flex-col items-center justify-center text-center'>
-                          <div className='mb-8 flex h-28 w-28 items-center justify-center rounded-full bg-[#5A5A40] text-white shadow-xl shadow-[#5A5A40]/20'>
-                            <Volume2 size={42} />
-                          </div>
-                          <h2 className='mb-3 font-serif text-3xl text-[#1a1a1a]'>
-                            Listening Mode
-                          </h2>
-                          <p className='mb-8 max-w-lg text-black/45'>
-                            This unit does not have an audio track yet. You can
-                            still read the lesson in text mode.
-                          </p>
-                          <div className='rounded-2xl border border-dashed border-black/10 bg-white px-6 py-5 text-sm text-black/50'>
-                            Audio will appear here when a narration is
-                            available.
-                          </div>
-                        </div>
-                      )}
-                    </motion.div>
-                  ) : null}
-
-                  {mode === 'video' ? (
-                    <motion.div
-                      key='video'
-                      initial={{ opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      className='overflow-hidden rounded-[36px] border border-black/5 bg-black'
-                    >
-                      {currentUnit.videoUrl ? (
-                        <div className='bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.14),_transparent_40%),linear-gradient(180deg,_#232321,_#090909)] p-4 md:p-6'>
-                          <div className='mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between'>
-                            <div>
-                              <p className='text-[11px] font-bold tracking-[0.24em] text-white/50 uppercase'>
-                                Unit Video
-                              </p>
-                              <h2 className='mt-2 font-serif text-2xl text-white md:text-3xl'>
-                                {currentUnit.title}
-                              </h2>
-                              <p className='mt-2 max-w-2xl text-sm leading-7 text-white/55'>
-                                Watch the lesson presentation for this unit.
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className='overflow-hidden rounded-[28px] border border-white/10 bg-black shadow-2xl'>
-                            {currentUnitVideoEmbedUrl ? (
-                              <iframe
-                                src={currentUnitVideoEmbedUrl}
-                                title={currentUnit.title}
-                                className='aspect-video w-full'
-                                allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
-                                referrerPolicy='strict-origin-when-cross-origin'
-                                allowFullScreen
-                              />
-                            ) : (
-                              <video
-                                src={currentUnit.videoUrl}
-                                controls
-                                className='aspect-video w-full object-cover'
-                              />
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className='flex aspect-video flex-col items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.14),_transparent_40%),linear-gradient(180deg,_#232321,_#090909)] p-8 text-center'>
-                          <Play
-                            size={60}
-                            className='mb-4 text-white'
-                            fill='currentColor'
-                          />
-                          <p className='text-lg font-medium text-white/90'>
-                            Video presentation coming soon
-                          </p>
-                          <p className='mt-2 max-w-md text-sm text-white/45'>
-                            When a video lesson is attached to this unit, it
-                            will appear here with playback controls.
-                          </p>
-                        </div>
-                      )}
-                    </motion.div>
-                  ) : null}
-
+                <div
+                  id='unit-quiz-panel'
+                  role='tabpanel'
+                  aria-labelledby='unit-quiz-tab'
+                  tabIndex={0}
+                  hidden={mode !== 'quiz'}
+                >
                   {mode === 'quiz' ? (
-                    <motion.div
-                      key='quiz'
-                      initial={{ opacity: 0, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      className='rounded-[32px] border border-black/5 bg-white p-8 shadow-sm'
-                    >
+                    <div className='rounded-[24px] border border-black/5 bg-white p-4 shadow-sm sm:p-8'>
                       <div className='mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between'>
                         <div>
                           <h2 className='font-serif text-2xl text-[#1a1a1a]'>
@@ -1749,9 +1636,9 @@ const UnitPageContent = ({
                           )}
                         </div>
                       )}
-                    </motion.div>
+                    </div>
                   ) : null}
-                </AnimatePresence>
+                </div>
                 <div className='mt-4 flex flex-col gap-3 sm:flex-row sm:items-center'>
                   {previousUnit ? (
                     <Link
@@ -1790,12 +1677,14 @@ const UnitPageContent = ({
         </div>
       </div>
 
-      <CoursePdfModal
-        isOpen={showCourseMaterialModal}
-        contentKey={course?.course.contentKey ?? null}
-        code={course?.course.code ?? ''}
-        onClose={() => setShowCourseMaterialModal(false)}
-      />
+      {isInstructor && course?.course.contentKey ? (
+        <CoursePdfModal
+          isOpen={showCourseMaterialModal}
+          contentKey={course.course.contentKey}
+          code={course.course.code}
+          onClose={() => setShowCourseMaterialModal(false)}
+        />
+      ) : null}
 
       <AnimatePresence>
         {showSidebarDrawer ? (

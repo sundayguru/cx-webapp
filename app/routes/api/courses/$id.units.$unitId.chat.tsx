@@ -1,8 +1,7 @@
+import { canViewCourse } from '~/utils/course-visibility';
 import { data } from 'react-router';
 import type { ActionFunctionArgs } from 'react-router';
-import { getDb } from '~/db/connection';
-import { units } from '~/db/schemas';
-import { eq } from 'drizzle-orm';
+import { getCourseById } from '~/db/courses';
 import { getChatHistoryByUnitId, createChatMessage } from '~/db/chat-history';
 import {
   buildChatSystemPrompt,
@@ -14,11 +13,11 @@ import { Groq } from 'groq-sdk';
 import type { CurriculumAiProvider } from '~/utils/curriculum-options';
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const { unitId } = params;
+  const { id, unitId } = params;
   const user = await getUserFromRequest(request);
 
-  if (!unitId) {
-    return data({ error: 'Unit ID is required' }, { status: 400 });
+  if (!id || !unitId) {
+    return data({ error: 'Course and unit IDs are required' }, { status: 400 });
   }
 
   if (!user) {
@@ -34,12 +33,14 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     return data({ error: 'Message is required' }, { status: 400 });
   }
 
-  const db = getDb();
-  const [unit] = await db
-    .select()
-    .from(units)
-    .where(eq(units.id, unitId))
-    .limit(1);
+  const courseData = await getCourseById(id);
+  if (!courseData || !canViewCourse(courseData.course, user)) {
+    return data({ error: 'Course not found' }, { status: 404 });
+  }
+
+  const unit = courseData.modules
+    .flatMap((module) => module.units)
+    .find((candidate) => candidate.id === unitId);
 
   if (!unit) {
     return data({ error: 'Unit not found' }, { status: 404 });
@@ -140,15 +141,27 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: ActionFunctionArgs) => {
-  const { unitId } = params;
+  const { id, unitId } = params;
   const user = await getUserFromRequest(request);
 
-  if (!unitId) {
-    return data({ error: 'Unit ID is required' }, { status: 400 });
+  if (!id || !unitId) {
+    return data({ error: 'Course and unit IDs are required' }, { status: 400 });
   }
 
   if (!user) {
     return data({ error: 'Authentication required' }, { status: 401 });
+  }
+
+  const courseData = await getCourseById(id);
+  if (!courseData || !canViewCourse(courseData.course, user)) {
+    return data({ error: 'Course not found' }, { status: 404 });
+  }
+
+  const belongsToCourse = courseData.modules.some((module) =>
+    module.units.some((unit) => unit.id === unitId),
+  );
+  if (!belongsToCourse) {
+    return data({ error: 'Unit not found' }, { status: 404 });
   }
 
   const chatHistory = await getChatHistoryByUnitId(unitId, user.id);

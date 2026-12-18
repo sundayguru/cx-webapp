@@ -1,3 +1,4 @@
+import { canViewCourse } from '~/utils/course-visibility';
 import { type ActionFunctionArgs, data } from 'react-router';
 import { getCourseById } from '~/db/courses';
 import { getDb } from '~/db/connection';
@@ -21,7 +22,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   }
 
   const courseData = await getCourseById(id);
-  if (!courseData) {
+  if (!courseData || !canViewCourse(courseData.course, user)) {
     return data({ error: 'Course not found' }, { status: 404 });
   }
 

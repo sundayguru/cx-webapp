@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import {
   COURSE_IMPORT_EXAMPLE,
+  COURSE_IMPORT_LIMITS,
   MAX_COURSE_IMPORT_BYTES,
 } from '~/utils/course-import';
 
@@ -139,7 +140,8 @@ export const CourseJsonImportForm = ({
           </label>
           <p id='course-json-hint' className='mb-2 text-sm text-black/65'>
             Paste JSON here or edit the contents of your file. Maximum {maxMiB}{' '}
-            MiB.
+            MiB and {COURSE_IMPORT_LIMITS.questions.toLocaleString('en-US')}{' '}
+            quiz questions per course.
           </p>
           <textarea
             id='course-json-payload'

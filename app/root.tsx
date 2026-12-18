@@ -34,7 +34,8 @@ export const links: Route.LinksFunction = () => [
 export const meta = () => {
   return [
     { title: 'CourseXQuiz' },
-    { name: 'description', content: `Interactive learning platform` },
+    { name: 'description', content: 'Interactive learning platform' },
+    { name: 'robots', content: 'noindex, nofollow' },
   ];
 };
 
