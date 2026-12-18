@@ -199,6 +199,14 @@ const UnitPageContent = ({
   const [mode, setMode] = useState<'lesson' | 'quiz'>('lesson');
   const lessonTab = useRef<HTMLButtonElement>(null);
   const quizTab = useRef<HTMLButtonElement>(null);
+  const unitScroller = useRef<HTMLDivElement>(null);
+
+  const selectUnitView = (next: 'lesson' | 'quiz') => {
+    if (next === mode) return;
+    setMode(next);
+    if (unitScroller.current) unitScroller.current.scrollTop = 0;
+  };
+
   const [showChat, setShowChat] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -901,7 +909,7 @@ const UnitPageContent = ({
   };
 
   const launchTakeQuiz = () => {
-    setMode('quiz');
+    selectUnitView('quiz');
     setShowMoreMenu(false);
     startQuiz();
   };
@@ -1068,7 +1076,7 @@ const UnitPageContent = ({
                       return;
                   }
                   event.preventDefault();
-                  setMode(next);
+                  selectUnitView(next);
                   (next === 'lesson' ? lessonTab : quizTab).current?.focus();
                 }}
               >
@@ -1080,7 +1088,7 @@ const UnitPageContent = ({
                   aria-selected={mode === 'lesson'}
                   aria-controls='unit-lesson-panel'
                   tabIndex={mode === 'lesson' ? 0 : -1}
-                  onClick={() => setMode('lesson')}
+                  onClick={() => selectUnitView('lesson')}
                   className={cx(
                     'flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#5A5A40] sm:flex-none md:px-4',
                     mode === 'lesson'
@@ -1100,7 +1108,7 @@ const UnitPageContent = ({
                   aria-controls='unit-quiz-panel'
                   tabIndex={mode === 'quiz' ? 0 : -1}
                   onClick={() => {
-                    setMode('quiz');
+                    selectUnitView('quiz');
                     analytics.trackQuizStart(currentUnit.title);
                   }}
                   className={cx(
@@ -1297,7 +1305,10 @@ const UnitPageContent = ({
           </div>
 
           <div className='flex min-h-0 flex-1 overflow-hidden'>
-            <div className='min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:min-h-0 md:p-10 xl:p-12'>
+            <div
+              ref={unitScroller}
+              className='min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:min-h-0 md:p-10 xl:p-12'
+            >
               <div className='mx-auto max-w-4xl'>
                 <div className='mb-8 flex flex-wrap items-center gap-3 text-sm text-black/40'>
                   <Link
