@@ -240,10 +240,14 @@ export const isQuizAnswerCorrect = (
     const answerIndex = Number(quiz.answer);
 
     if (!Number.isNaN(answerIndex) && options[answerIndex]) {
-      return (
-        normalizedUserAnswer === normalizeQuizAnswer(options[answerIndex]) ||
-        normalizedUserAnswer === normalizeQuizAnswer(String(answerIndex))
+      // The player submits option text. A numeric choice can also look like
+      // a legacy option index; prefer a real choice over that fallback.
+      const selectedIndex = options.findIndex(
+        (option) => normalizeQuizAnswer(option) === normalizedUserAnswer,
       );
+      return selectedIndex === -1
+        ? normalizedUserAnswer === String(answerIndex)
+        : selectedIndex === answerIndex;
     }
   }
 

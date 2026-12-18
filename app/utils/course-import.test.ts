@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COURSE_IMPORT_EXAMPLE,
+  MAX_COURSE_IMPORT_BYTES,
+  parseCourseImport,
+} from './course-import';
+
+const parse = (input: unknown) => parseCourseImport(JSON.stringify(input));
+
+describe('course JSON import', () => {
+  it('accepts the visible example and both question types', () => {
+    const imported = parse(COURSE_IMPORT_EXAMPLE);
+    expect(imported.course).toMatchObject(COURSE_IMPORT_EXAMPLE.course);
+    expect(imported.modules[0].units[0].questions).toEqual(
+      COURSE_IMPORT_EXAMPLE.modules[0].units[0].questions,
+    );
+  });
+
+  it('preserves order and supports unlabeled drafts without an image', () => {
+    const payload = structuredClone(COURSE_IMPORT_EXAMPLE);
+    payload.modules.push({ ...payload.modules[0], title: 'Second module' });
+    payload.modules[1].units.push({
+      ...payload.modules[1].units[0],
+      title: 'Second unit',
+    });
+    expect(parse(payload).modules.map((m) => m.title)).toEqual([
+      'Getting Started',
+      'Second module',
+    ]);
+    expect(parse(payload).modules[1].units.map((u) => u.title)).toEqual([
+      'Input and Output',
+      'Second unit',
+    ]);
+  });
+
+  it('rejects invalid JSON and extra fields that could set lifecycle or image', () => {
+    expect(() => parseCourseImport('{oops')).toThrow('Invalid JSON');
+    for (const extra of [
+      { status: 'published' },
+      { thumbnailKey: 'not-allowed' },
+      { createdBy: 'other' },
+    ]) {
+      expect(() =>
+        parse({
+          ...COURSE_IMPORT_EXAMPLE,
+          course: { ...COURSE_IMPORT_EXAMPLE.course, ...extra },
+        }),
+      ).toThrow('course: contains an unsupported field');
+    }
+  });
+
+  it('reports the path of a bad question answer', () => {
+    const payload = structuredClone(COURSE_IMPORT_EXAMPLE);
+    payload.modules[0].units[0].questions[0].answer = 'Mouse';
+    expect(() => parse(payload)).toThrow(
+      'modules[0].units[0].questions[0].answer',
+    );
+  });
+
+  it('rejects missing unit arrays and duplicate choices', () => {
+    expect(() =>
+      parse({ ...COURSE_IMPORT_EXAMPLE, modules: [{ title: 'Empty' }] }),
+    ).toThrow('modules[0].units');
+    const payload = structuredClone(COURSE_IMPORT_EXAMPLE);
+    payload.modules[0].units[0].questions[0].options = [
+      'Keyboard',
+      '  KEYBOARD',
+    ];
+    expect(() => parse(payload)).toThrow('each option must be different');
+  });
+
+  it('limits payload size in UTF-8 bytes', () => {
+    expect(() =>
+      parseCourseImport('é'.repeat(MAX_COURSE_IMPORT_BYTES / 2 + 1)),
+    ).toThrow('1 MiB');
+  });
+});
