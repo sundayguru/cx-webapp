@@ -130,7 +130,7 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
             </h1>
             <p className='mt-5 max-w-lg text-base leading-relaxed text-[#dceee0] sm:text-lg'>
               Explore the university courses available now. Search by title or
-              course code, then preview the study guide and quizzes.
+              course code, then read the course overview before signing up.
             </p>
           </div>
           <div
