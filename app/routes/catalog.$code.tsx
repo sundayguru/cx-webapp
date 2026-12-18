@@ -1,5 +1,7 @@
 import type { Route } from './+types/catalog.$code';
+import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { data, Link } from 'react-router';
+import { PublicStudyHeader } from '~/components/PublicStudyHeader';
 import { getPublicCourseSummary } from '~/db/public-courses.server';
 import {
   discoveryMeta,
@@ -49,33 +51,67 @@ export default function CoursePreview({ loaderData }: Route.ComponentProps) {
   const { user } = useUser();
 
   return (
-    <main className='mx-auto min-h-screen max-w-3xl px-5 py-12'>
-      <Link to='/catalog' className='font-semibold text-[#5A5A40]'>
-        Back to course catalogue
-      </Link>
-      <article className='mt-6 rounded-2xl border border-black/10 bg-white p-6 sm:p-10'>
-        <p className='font-semibold text-[#5A5A40]'>
-          {[course.code, course.category, course.schoolLevel]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-        <h1 className='mt-3 font-serif text-5xl text-[#1a1a1a]'>
-          {course.title}
-        </h1>
-        <p className='mt-5 text-lg leading-relaxed text-black/70'>
-          {course.description}
-        </p>
-        <p className='mt-5 text-sm text-black/60'>
-          This is a course preview. Sign in to view the lessons and available
-          quizzes.
-        </p>
+    <div className='min-h-screen bg-[#f7f4e9] text-[#17322b]'>
+      <PublicStudyHeader />
+      <main className='mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12'>
         <Link
-          to={studyPath}
-          className='mt-6 inline-block rounded-xl bg-[#5A5A40] px-5 py-3 font-semibold text-white'
+          to='/catalog'
+          className='inline-flex items-center gap-2 rounded-sm text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3a7053]'
         >
-          {user?.id ? 'Open course' : 'Sign in to study'}
+          <ArrowLeft size={17} aria-hidden='true' />
+          Back to course catalogue
         </Link>
-      </article>
-    </main>
+        <article className='mt-5 grid overflow-hidden rounded-[1.75rem] border border-[#17322b]/15 bg-[#fffdf7] shadow-sm lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]'>
+          <div className='min-w-0 p-6 sm:p-10 lg:p-12'>
+            <p className='mb-4 text-xs font-bold tracking-[0.18em] text-[#416551] uppercase'>
+              Course preview
+            </p>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='rounded-md bg-[#dceee0] px-2.5 py-1 font-mono text-xs font-semibold tracking-wide'>
+                {course.code}
+              </span>
+              {[course.category, course.schoolLevel]
+                .filter(Boolean)
+                .map((tag) => (
+                  <span
+                    key={tag}
+                    className='rounded-md border border-[#17322b]/15 px-2.5 py-1 text-xs font-medium text-[#486153]'
+                  >
+                    {tag}
+                  </span>
+                ))}
+            </div>
+            <h1 className='mt-4 font-serif text-4xl leading-tight tracking-tight text-balance [overflow-wrap:anywhere] sm:text-5xl lg:text-6xl'>
+              {course.title}
+            </h1>
+            {course.description && (
+              <p className='mt-5 max-w-2xl text-base leading-relaxed [overflow-wrap:anywhere] text-[#486153] sm:text-lg'>
+                {course.description}
+              </p>
+            )}
+          </div>
+          <aside className='flex flex-col justify-center border-t border-[#17322b]/15 bg-[#e6f0e2] p-6 sm:p-10 lg:border-t-0 lg:border-l lg:p-12'>
+            <span className='mb-5 grid size-12 place-items-center rounded-xl bg-[#17322b] text-[#dceee0]'>
+              <BookOpen size={22} aria-hidden='true' />
+            </span>
+            <h2 className='font-serif text-3xl tracking-tight'>
+              Study this course
+            </h2>
+            <p className='mt-2 text-sm leading-6 text-[#486153]'>
+              {user?.id
+                ? 'Open the course to view its lessons and available practice quizzes.'
+                : 'Sign in to view the lessons and available practice quizzes.'}
+            </p>
+            <Link
+              to={studyPath}
+              className='mt-5 inline-flex w-fit items-center gap-2 rounded-xl bg-[#17322b] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#315847] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3a7053]'
+            >
+              {user?.id ? 'Open course' : 'Sign in to study'}
+              <ArrowRight size={17} aria-hidden='true' />
+            </Link>
+          </aside>
+        </article>
+      </main>
+    </div>
   );
 }
