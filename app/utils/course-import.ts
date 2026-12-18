@@ -4,7 +4,8 @@ export const MAX_COURSE_IMPORT_BYTES = 1024 * 1024;
 export const COURSE_IMPORT_LIMITS = {
   modules: 50,
   units: 250,
-  questions: 1000,
+  // Accommodate complete 37-unit courses with 40 questions per unit.
+  questions: 1600,
 };
 
 type ImportedQuestion =
