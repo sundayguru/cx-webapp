@@ -12,7 +12,7 @@ import { PublicStudyHeader } from '~/components/PublicStudyHeader';
 
 const title = 'Course Catalogue: Study Guides & Practice Quizzes | CourseXQuiz';
 const description =
-  'Browse published courses by code and topic. Explore course previews for Nigerian university subjects, including courses aligned with NOUN curricula.';
+  'Browse available university study guides and practice quizzes. Find courses by title or code, filter by subject and level, and preview before signing up.';
 
 const normalise = (value: string) =>
   value.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -129,8 +129,8 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
               Course catalogue
             </h1>
             <p className='mt-5 max-w-lg text-base leading-relaxed text-[#dceee0] sm:text-lg'>
-              Find your university subject, preview a course, and build
-              confidence with study guides and practice quizzes.
+              Explore the university courses available now. Search by title or
+              course code, then preview the study guide and quizzes.
             </p>
           </div>
           <div

@@ -20,10 +20,9 @@ export const loader = ({ request }: Route.LoaderArgs) => ({
 
 export const meta: Route.MetaFunction = ({ loaderData }) =>
   discoveryMeta({
-    title:
-      'CourseXQuiz | University Study Guides & Practice Quizzes for Nigeria',
+    title: 'CourseXQuiz | University Study Guides & Practice Quizzes',
     description:
-      'Study with bite-sized university lessons, practice quizzes and progress tracking. Browse courses aligned with the Nigerian university curriculum, including NOUN.',
+      'Study for university courses with structured lessons, practice quizzes and progress tracking. Preview available courses before you sign up.',
     path: '/',
     indexable: loaderData?.indexable ?? false,
   });
@@ -89,9 +88,9 @@ export default function LandingPage() {
               </span>
             </h1>
             <p className='mt-6 max-w-xl text-base leading-7 text-[#3d5448] sm:text-lg sm:leading-8'>
-              Study Nigerian university subjects with structured lessons,
-              practice quizzes and progress tracking. Find topics aligned with
-              the National Open University of Nigeria (NOUN) curriculum.
+              Study for your university courses with structured lessons,
+              practice quizzes and progress tracking. We plan to cover more
+              university curricula as the catalogue grows.
             </p>
             <div className='mt-7 flex flex-wrap items-center gap-3'>
               <Link
@@ -217,8 +216,8 @@ export default function LandingPage() {
                 Find your next study topic
               </h2>
               <p className='mt-2 max-w-xl text-[#425e4c]'>
-                Explore the public catalogue before signing in. CourseXQuiz is
-                independent and is not affiliated with NOUN.
+                Preview any published course before signing in. CourseXQuiz is
+                an independent study aid, not affiliated with any university.
               </p>
             </div>
             <Link
