@@ -40,6 +40,19 @@ describe('course JSON import', () => {
     ]);
   });
 
+  it('preserves narration paragraphs and allows units without a script', () => {
+    const payload = structuredClone(COURSE_IMPORT_EXAMPLE);
+    const script = 'First paragraph.\n\nSecond paragraph.';
+    payload.modules[0].units[0].audioScript = script;
+    expect(parse(payload).modules[0].units[0].audioScript).toBe(script);
+    const { audioScript, ...unit } = payload.modules[0].units[0];
+    expect(audioScript).toBe(script);
+    expect(
+      parse({ ...payload, modules: [{ ...payload.modules[0], units: [unit] }] })
+        .modules[0].units[0].audioScript,
+    ).toBeUndefined();
+  });
+
   it('rejects invalid JSON and extra fields that could set lifecycle or image', () => {
     expect(() => parseCourseImport('{oops')).toThrow('Invalid JSON');
     for (const extra of [

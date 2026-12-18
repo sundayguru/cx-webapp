@@ -198,6 +198,11 @@ export const CourseJsonImportForm = ({
           records by name and creates any that are missing. These fields are
           optional.
         </p>
+        <p className='mb-3 text-sm text-black/65'>
+          Add optional <code>audioScript</code> text to each unit to save its
+          narration for audio or video production. Importing does not generate
+          media.
+        </p>
         <textarea
           ref={exampleRef}
           aria-label='Example course JSON'

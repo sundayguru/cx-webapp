@@ -25,6 +25,10 @@ describe('Course JSON import', () => {
       authorNames: [expect.any(String), expect.any(String)],
     });
     screen.getByText('authorName', { selector: 'code' });
+    screen.getByText('audioScript', { selector: 'code' });
+    expect(JSON.parse(example).modules[0].units[0].audioScript).toContain(
+      'That is output.',
+    );
     fireEvent.change(screen.getByLabelText('Course JSON'), {
       target: { value: example },
     });

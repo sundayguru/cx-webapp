@@ -67,6 +67,8 @@ export const COURSE_IMPORT_EXAMPLE = {
           title: 'Input and Output',
           content: 'A **keyboard** sends input to a computer.',
           summary: 'Input goes in. Output comes out.',
+          audioScript:
+            'What happens when you press a key? You send input to the computer.\n\nNow look at your monitor. It shows you the result. That is output.',
           questions: [
             {
               question: 'Which device sends input?',
