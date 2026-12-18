@@ -14,6 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { getUserFromRequest } from '~/utils/session.server';
+import { bioContainsLink } from '~/utils/profile-bio.server';
 import {
   getUserById,
   updateUser,
@@ -81,12 +82,22 @@ export const action = async ({ request }: Route.ActionArgs) => {
   if (intent === 'updateProfile') {
     const firstName = formData.get('firstName') as string;
     const lastName = formData.get('lastName') as string;
-    const bio = formData.get('bio') as string;
+    const bio = formData.get('bio') ?? '';
     const isPrivate = formData.get('isPrivate') === 'true';
 
     if (!firstName || !lastName) {
       return data(
         { error: 'First name and last name are required' },
+        { status: 400 },
+      );
+    }
+
+    if (typeof bio !== 'string' || bioContainsLink(bio)) {
+      return data(
+        {
+          error: 'Remove links from your bio before saving.',
+          field: 'bio' as const,
+        },
         { status: 400 },
       );
     }
@@ -230,6 +241,9 @@ export default function SettingsPage({ loaderData }: Route.ComponentProps) {
 
   const getProfileMessage = () => {
     if (profileFetcher.data && 'error' in profileFetcher.data) {
+      if (profileFetcher.data.field === 'bio') {
+        return null;
+      }
       return { type: 'error' as const, text: profileFetcher.data.error };
     }
     if (profileFetcher.data && 'success' in profileFetcher.data) {
@@ -267,6 +281,12 @@ export default function SettingsPage({ loaderData }: Route.ComponentProps) {
   };
 
   const profileMessage = getProfileMessage();
+  const bioError =
+    profileFetcher.data &&
+    'error' in profileFetcher.data &&
+    profileFetcher.data.field === 'bio'
+      ? profileFetcher.data.error
+      : null;
   const avatarMessage = getAvatarMessage();
   const passwordMessage = getPasswordMessage();
 
@@ -345,17 +365,42 @@ export default function SettingsPage({ loaderData }: Route.ComponentProps) {
               </div>
 
               <div>
-                <label className='mb-1 block text-sm font-medium text-black/70'>
+                <label
+                  htmlFor='settings-bio'
+                  className='mb-1 block text-sm font-medium text-black/70'
+                >
                   Bio
                 </label>
                 <textarea
+                  id='settings-bio'
                   name='bio'
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   rows={3}
+                  aria-invalid={Boolean(bioError)}
+                  aria-describedby={
+                    bioError
+                      ? 'settings-bio-hint settings-bio-error'
+                      : 'settings-bio-hint'
+                  }
                   placeholder='Tell us a little about yourself...'
                   className='w-full resize-none rounded-xl border border-black/10 bg-white px-4 py-2.5 text-[#1a1a1a] transition-colors focus:border-[#5A5A40] focus:outline-none'
                 />
+                <p
+                  id='settings-bio-hint'
+                  className='mt-1 text-sm text-black/60'
+                >
+                  Plain text only. Links aren’t allowed.
+                </p>
+                {bioError && (
+                  <p
+                    id='settings-bio-error'
+                    role='alert'
+                    className='mt-1 text-sm text-red-600'
+                  >
+                    {bioError}
+                  </p>
+                )}
               </div>
 
               <div className='rounded-2xl border border-black/10 bg-[#faf9f4] p-4'>
