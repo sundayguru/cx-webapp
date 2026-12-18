@@ -57,10 +57,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     };
   }
 
-  const data = await getCourseById(courseId);
-  if (!data || !canViewCourse(data.course, user)) {
+  const courseData = await getCourseById(courseId);
+  if (!courseData || !canViewCourse(courseData.course, user)) {
     throw routeData({ error: 'Course not found' }, { status: 404 });
   }
+  const data =
+    user?.isAdmin === true
+      ? courseData
+      : { ...courseData, course: { ...courseData.course, contentKey: null } };
   const enrollmentCount = await getEnrollmentCount(courseId);
 
   if (!user) {
@@ -1347,8 +1351,8 @@ export default function CourseDetailsPage({
 
       <CourseModals
         courseCode={course.code}
-        contentKey={course.contentKey}
-        isPdfModalOpen={isPdfModalOpen}
+        contentKey={isInstructor ? course.contentKey : null}
+        isPdfModalOpen={isInstructor && isPdfModalOpen}
         isGenerateCurriculumModalOpen={isGenerateCurriculumModalOpen}
         isTagRawTextHeuristicModalOpen={isTagRawTextHeuristicModalOpen}
         isTagRawTextModalOpen={isTagRawTextModalOpen}

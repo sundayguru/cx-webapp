@@ -319,13 +319,15 @@ export const CourseSidebar = ({
             </div>
           ) : null}
 
-          <button
-            onClick={onOpenPdf}
-            className='flex w-full items-center justify-center gap-2 rounded-2xl border border-[#5A5A40] py-4 text-lg font-bold text-[#5A5A40] transition-all hover:bg-[#5A5A40]/5'
-          >
-            <FileText size={20} />
-            Course Pdf
-          </button>
+          {isInstructor && course.contentKey ? (
+            <button
+              onClick={onOpenPdf}
+              className='flex w-full items-center justify-center gap-2 rounded-2xl border border-[#5A5A40] py-4 text-lg font-bold text-[#5A5A40] transition-all hover:bg-[#5A5A40]/5'
+            >
+              <FileText size={20} />
+              View course material
+            </button>
+          ) : null}
           {!isInstructor && deleteButton}
         </div>
 

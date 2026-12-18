@@ -167,7 +167,10 @@ export const loader = async ({
   const bookmarked = user ? await isUnitBookmarked(user.id, unitId) : false;
 
   return {
-    course: courseData,
+    course:
+      user?.isAdmin === true
+        ? courseData
+        : { ...courseData, course: { ...courseData.course, contentKey: null } },
     modules,
     currentUnit: flattenedUnits[currentUnitIndex],
     previousUnit: flattenedUnits[currentUnitIndex - 1] ?? null,
@@ -1149,8 +1152,9 @@ const UnitPageContent = ({
                 <CheckCircle size={18} />
                 {isCompleted ? 'Completed' : 'Complete'}
               </button>
-              {course?.course.contentKey ? (
+              {isInstructor && course?.course.contentKey ? (
                 <button
+                  aria-label='View course material'
                   onClick={() => setShowCourseMaterialModal(true)}
                   className='inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2 text-sm font-medium text-black/60 transition-all hover:bg-black/5'
                 >
@@ -1673,12 +1677,14 @@ const UnitPageContent = ({
         </div>
       </div>
 
-      <CoursePdfModal
-        isOpen={showCourseMaterialModal}
-        contentKey={course?.course.contentKey ?? null}
-        code={course?.course.code ?? ''}
-        onClose={() => setShowCourseMaterialModal(false)}
-      />
+      {isInstructor && course?.course.contentKey ? (
+        <CoursePdfModal
+          isOpen={showCourseMaterialModal}
+          contentKey={course.course.contentKey}
+          code={course.course.code}
+          onClose={() => setShowCourseMaterialModal(false)}
+        />
+      ) : null}
 
       <AnimatePresence>
         {showSidebarDrawer ? (
