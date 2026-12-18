@@ -11,6 +11,7 @@ import {
   Layers,
   Tag,
 } from 'lucide-react';
+import { MAX_SCHOOL_LEVEL_LENGTH } from '~/utils/school-level';
 import { SchoolSelect } from './SchoolSelect';
 import { AuthorSelect } from './AuthorSelect';
 
@@ -29,6 +30,7 @@ type CourseFormData = {
   isNewSchool?: boolean;
   authors: CourseFormAuthor[];
   level: string;
+  schoolLevel: string;
   category: string;
 };
 
@@ -213,6 +215,24 @@ const CourseDetailsStep = ({ formData, updateFormData }: StepProps) => {
               </div>
             </div>
           </div>
+        </div>
+
+        <div className='md:col-span-1'>
+          <label
+            htmlFor='course-school-level'
+            className='mb-1 block text-[10px] font-bold tracking-widest text-black/40 uppercase'
+          >
+            School Level (optional)
+          </label>
+          <input
+            id='course-school-level'
+            type='text'
+            value={formData.schoolLevel}
+            onChange={(e) => updateFormData({ schoolLevel: e.target.value })}
+            maxLength={MAX_SCHOOL_LEVEL_LENGTH}
+            placeholder='e.g. 100 Level or 200 Level'
+            className='w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-[#5A5A40]'
+          />
         </div>
 
         <div className='md:col-span-1'>
@@ -543,6 +563,7 @@ export const CourseCreationForm = ({
     schoolName: initialData?.schoolName || '',
     authors: initialData?.authors || [],
     level: initialData?.level || 'Beginner',
+    schoolLevel: initialData?.schoolLevel ?? '',
     category: initialData?.category || 'General',
   });
 

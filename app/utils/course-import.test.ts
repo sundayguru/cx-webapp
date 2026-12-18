@@ -18,6 +18,13 @@ describe('course JSON import', () => {
 
   it('preserves order and supports unlabeled drafts without an image', () => {
     const payload = structuredClone(COURSE_IMPORT_EXAMPLE);
+    const { schoolId, authorIds, ...course } = payload.course;
+    expect(schoolId).toBeTruthy();
+    expect(authorIds).toHaveLength(2);
+    expect(parse({ ...payload, course }).course).toMatchObject({
+      schoolId: undefined,
+      authorIds: undefined,
+    });
     payload.modules.push({ ...payload.modules[0], title: 'Second module' });
     payload.modules[1].units.push({
       ...payload.modules[1].units[0],
@@ -47,6 +54,26 @@ describe('course JSON import', () => {
         }),
       ).toThrow('course: contains an unsupported field');
     }
+  });
+
+  it('keeps the optional school level separate from difficulty', () => {
+    const { schoolLevel, ...course } = COURSE_IMPORT_EXAMPLE.course;
+    expect(schoolLevel).toBe('100 Level');
+    expect(
+      parse({ ...COURSE_IMPORT_EXAMPLE, course }).course.schoolLevel,
+    ).toBeUndefined();
+    expect(
+      parse({
+        ...COURSE_IMPORT_EXAMPLE,
+        course: { ...course, schoolLevel: ' 200 Level ' },
+      }).course,
+    ).toMatchObject({ schoolLevel: '200 Level', level: 'Beginner' });
+    expect(() =>
+      parse({
+        ...COURSE_IMPORT_EXAMPLE,
+        course: { ...course, schoolLevel: 'x'.repeat(51) },
+      }),
+    ).toThrow('course.schoolLevel');
   });
 
   it('reports the path of a bad question answer', () => {

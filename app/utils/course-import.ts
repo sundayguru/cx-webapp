@@ -1,3 +1,5 @@
+import { MAX_SCHOOL_LEVEL_LENGTH } from './school-level';
+
 export const MAX_COURSE_IMPORT_BYTES = 1024 * 1024;
 export const COURSE_IMPORT_LIMITS = {
   modules: 50,
@@ -29,6 +31,7 @@ export type CourseImport = {
     code: string;
     description: string;
     level?: string;
+    schoolLevel?: string;
     category?: string;
     schoolId?: string;
     authorIds?: string[];
@@ -49,7 +52,10 @@ export const COURSE_IMPORT_EXAMPLE = {
     description:
       'Learn how computers receive, process, and display information.',
     level: 'Beginner',
+    schoolLevel: '100 Level',
     category: 'Computer Science',
+    schoolId: 'REPLACE_WITH_SCHOOL_ID',
+    authorIds: ['REPLACE_WITH_AUTHOR_ID', 'REPLACE_WITH_SECOND_AUTHOR_ID'],
   },
   modules: [
     {
@@ -197,6 +203,7 @@ export const parseCourseImport = (raw: string): CourseImport => {
     'code',
     'description',
     'level',
+    'schoolLevel',
     'category',
     'schoolId',
     'authorIds',
@@ -211,6 +218,11 @@ export const parseCourseImport = (raw: string): CourseImport => {
       code: stringAt(course.code, 'course.code', 50),
       description: stringAt(course.description, 'course.description'),
       level: optionalText(course.level, 'course.level', 50),
+      schoolLevel: optionalText(
+        course.schoolLevel,
+        'course.schoolLevel',
+        MAX_SCHOOL_LEVEL_LENGTH,
+      ),
       category: optionalText(course.category, 'course.category', 100),
       schoolId: optionalText(course.schoolId, 'course.schoolId', 36),
       authorIds:

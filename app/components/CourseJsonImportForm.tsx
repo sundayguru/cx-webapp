@@ -191,6 +191,13 @@ export const CourseJsonImportForm = ({
             Copy example
           </button>
         </div>
+        <p className='mb-3 text-sm text-black/65'>
+          Replace the placeholders with existing IDs from this environment. Look
+          up the school at <code>/api/schools?q=school-name</code> and each
+          author at <code>/api/authors?q=author-name</code>. Use one{' '}
+          <code>schoolId</code> and list all authors in <code>authorIds</code>.
+          Omit either field if it does not apply.
+        </p>
         <textarea
           ref={exampleRef}
           aria-label='Example course JSON'

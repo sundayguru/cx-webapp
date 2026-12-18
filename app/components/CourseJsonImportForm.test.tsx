@@ -20,6 +20,12 @@ describe('Course JSON import', () => {
       screen.getByLabelText('Example course JSON') as HTMLTextAreaElement
     ).value;
     expect(JSON.parse(example)).toEqual(COURSE_IMPORT_EXAMPLE);
+    expect(JSON.parse(example).course).toMatchObject({
+      schoolId: expect.any(String),
+      authorIds: [expect.any(String), expect.any(String)],
+    });
+    screen.getByText('/api/schools?q=school-name');
+    screen.getByText('/api/authors?q=author-name');
     fireEvent.change(screen.getByLabelText('Course JSON'), {
       target: { value: example },
     });

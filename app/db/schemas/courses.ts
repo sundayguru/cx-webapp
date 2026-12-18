@@ -17,6 +17,7 @@ export const courses = sqliteTable('courses', {
   }),
   thumbnailKey: text('thumbnail_key', { length: 511 }),
   level: text('level', { length: 50 }).notNull().default('Beginner'),
+  schoolLevel: text('school_level', { length: 50 }),
   category: text('category', { length: 100 }).notNull().default('General'),
   status: text('status', { length: 20 }).notNull().default('pending'),
   createdBy: text('created_by')

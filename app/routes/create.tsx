@@ -1,5 +1,6 @@
 import type { Route } from './+types/create';
 import { data, useFetcher, useLoaderData } from 'react-router';
+import { parseSchoolLevel } from '~/utils/school-level';
 import { getUserFromRequest } from '~/utils/session.server';
 import { createCourse, getCourseByCode, setCourseAuthors } from '~/db/courses';
 import { importCourse } from '~/db/course-import.server';
@@ -95,6 +96,12 @@ export const action = async ({ request }: Route.ActionArgs) => {
     }
 
     const courseData = JSON.parse(courseDataStr as string) as CourseFormData;
+    let schoolLevel: ReturnType<typeof parseSchoolLevel>;
+    try {
+      schoolLevel = parseSchoolLevel(courseData.schoolLevel);
+    } catch (error) {
+      return data({ error: (error as Error).message }, { status: 400 });
+    }
     const file = formData.get('file') as File | null;
     const thumbnail = formData.get('thumbnail') as File | null;
 
@@ -189,6 +196,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       authorId: primaryAuthorId,
       thumbnailKey: finalThumbnailKey,
       level: courseData.level || 'Beginner',
+      schoolLevel,
       category: courseData.category || 'General',
       status: 'pending',
       createdBy: user.id,

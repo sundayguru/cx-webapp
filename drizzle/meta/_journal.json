@@ -29,6 +29,13 @@
       "when": 1777359277930,
       "tag": "0003_little_the_hunter",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797580715113,
+      "tag": "0004_course_school_level",
+      "breakpoints": true
     }
   ]
 }
