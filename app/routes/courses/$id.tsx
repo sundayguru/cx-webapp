@@ -1,5 +1,11 @@
+import { canViewCourse } from '~/utils/course-visibility';
 import type { Route } from './+types/$id';
-import { Link, type LoaderFunctionArgs, useFetcher } from 'react-router';
+import {
+  data as routeData,
+  Link,
+  type LoaderFunctionArgs,
+  useFetcher,
+} from 'react-router';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { getCourseById } from '~/db/courses';
@@ -52,6 +58,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   }
 
   const data = await getCourseById(courseId);
+  if (!data || !canViewCourse(data.course, user)) {
+    throw routeData({ error: 'Course not found' }, { status: 404 });
+  }
   const enrollmentCount = await getEnrollmentCount(courseId);
 
   if (!user) {

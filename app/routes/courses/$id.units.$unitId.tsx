@@ -1,3 +1,4 @@
+import { canViewCourse } from '~/utils/course-visibility';
 import type { Route } from './+types/$id.units.$unitId';
 import { data, Link, useFetcher } from 'react-router';
 import { isUnitBookmarked } from '~/db/bookmarks';
@@ -130,7 +131,7 @@ export const loader = async ({
 
   const courseData = await getCourseById(courseId);
 
-  if (!courseData) {
+  if (!courseData || !canViewCourse(courseData.course, user)) {
     throw data({ error: 'Course not found' }, { status: 404 });
   }
 
