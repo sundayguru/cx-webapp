@@ -53,7 +53,7 @@ export const CourseOverview = ({
   hasPlaylist = false,
   progressStats,
   isEnrolled = true,
-  learnerCount = 0,
+  learnerCount,
   audioCount = 0,
   videoCount = 0,
 }: CourseOverviewProps) => {
@@ -109,17 +109,19 @@ export const CourseOverview = ({
       </div>
 
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-        <div className='rounded-[24px] border border-black/5 bg-[#f7f6ef] p-5'>
-          <div className='mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#5A5A40] shadow-sm'>
-            <Users size={20} />
+        {learnerCount !== undefined && (
+          <div className='rounded-[24px] border border-black/5 bg-[#f7f6ef] p-5'>
+            <div className='mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#5A5A40] shadow-sm'>
+              <Users size={20} />
+            </div>
+            <p className='text-xs font-bold tracking-[0.18em] text-black/35 uppercase'>
+              Learners
+            </p>
+            <p className='mt-2 text-lg font-semibold text-[#1a1a1a]'>
+              {learnerCount} Student{learnerCount !== 1 ? 's' : ''}
+            </p>
           </div>
-          <p className='text-xs font-bold tracking-[0.18em] text-black/35 uppercase'>
-            Learners
-          </p>
-          <p className='mt-2 text-lg font-semibold text-[#1a1a1a]'>
-            {learnerCount} Student{learnerCount !== 1 ? 's' : ''}
-          </p>
-        </div>
+        )}
 
         <div className='rounded-[24px] border border-black/5 bg-[#f7f6ef] p-5'>
           <div className='mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#5A5A40] shadow-sm'>

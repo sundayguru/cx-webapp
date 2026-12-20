@@ -52,8 +52,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       user: null,
       progressStats: null,
       isEnrolled: false,
-      enrollmentCount: 0,
+      enrollmentCount: undefined,
       communityUsers: [],
+      audioCount: 0,
+      videoCount: 0,
+      quizCount: 0,
     };
   }
 
@@ -65,7 +68,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     user?.isAdmin === true
       ? courseData
       : { ...courseData, course: { ...courseData.course, contentKey: null } };
-  const enrollmentCount = await getEnrollmentCount(courseId);
+  const enrollmentCount =
+    user?.isAdmin === true ? await getEnrollmentCount(courseId) : undefined;
 
   if (!user) {
     return {
@@ -73,8 +77,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       user: null,
       progressStats: null,
       isEnrolled: false,
-      enrollmentCount,
+      enrollmentCount: undefined,
       communityUsers: [],
+      audioCount: 0,
+      videoCount: 0,
+      quizCount: 0,
     };
   }
 

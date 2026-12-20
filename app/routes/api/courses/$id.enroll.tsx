@@ -42,7 +42,7 @@ export const loader = async ({ request, params }: ActionFunctionArgs) => {
   const { id: courseId } = params;
 
   if (!user || !courseId) {
-    return data({ isEnrolled: false, enrollmentCount: 0 });
+    return data({ isEnrolled: false });
   }
 
   const isEnrolled = await isUserEnrolled(courseId, user.id);
