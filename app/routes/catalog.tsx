@@ -8,7 +8,7 @@ import {
 import {
   discoveryMeta,
   isDiscoveryHost,
-  plainSummary,
+  plainCourseDescription,
   publicCoursePath,
 } from '~/utils/discovery';
 import { PublicStudyHeader } from '~/components/PublicStudyHeader';
@@ -33,10 +33,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     ...course,
     category: course.category?.trim() || null,
     schoolLevel: course.schoolLevel?.trim() || null,
-    description: plainSummary(
-      course.description.replace(/https?:\/\/[^\s]+/gi, ''),
-      195,
-    ),
+    description: plainCourseDescription(course.description, 195),
   }));
   const categories = optionsFor(
     publishedCourses.map(({ category }) => category),
@@ -52,9 +49,15 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const search = normalise(query);
 
   const courses = publishedCourses.filter((course) => {
-    if (category && course.category !== category) return false;
-    if (level && course.schoolLevel !== level) return false;
-    if (!search) return true;
+    if (category && course.category !== category) {
+      return false;
+    }
+    if (level && course.schoolLevel !== level) {
+      return false;
+    }
+    if (!search) {
+      return true;
+    }
     const searchable = normalise(
       [course.code, course.title, course.category, course.description]
         .filter(Boolean)

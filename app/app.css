@@ -204,3 +204,49 @@
   max-width: 100%;
   height: auto;
 }
+
+.course-description > * + * {
+  @apply mt-4;
+}
+
+.course-description h1,
+.course-description h2,
+.course-description h3,
+.course-description h4,
+.course-description h5,
+.course-description h6 {
+  @apply leading-snug font-semibold;
+}
+
+.course-description h1,
+.course-description h2 {
+  @apply text-xl;
+}
+
+.course-description a {
+  @apply font-medium text-[#315847] underline underline-offset-4 hover:text-[#17322b] focus-visible:outline-2 focus-visible:outline-offset-2;
+}
+
+.course-description ul {
+  @apply list-disc space-y-1 pl-6;
+}
+
+.course-description ol {
+  @apply list-decimal space-y-1 pl-6;
+}
+
+.course-description blockquote {
+  @apply border-l-2 border-[#5A5A40]/40 pl-4;
+}
+
+.course-description code {
+  @apply rounded bg-black/5 px-1 text-[0.9em];
+}
+
+.course-description pre {
+  @apply overflow-x-auto rounded-lg bg-black/5 p-3;
+}
+
+.course-description hr {
+  @apply border-black/10;
+}
