@@ -10,27 +10,27 @@ type UnitLessonViewProps = {
   children: ReactNode;
 };
 
-export function UnitLessonView({
+export const UnitLessonView = ({
   title,
   audioUrl,
   videoUrl,
   onPlayback,
   children,
-}: UnitLessonViewProps) {
+}: UnitLessonViewProps) => {
   const audio = useRef<HTMLAudioElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const embedUrl = videoUrl ? getYouTubeEmbedUrl(videoUrl) : null;
 
   return (
-    <div className='space-y-5 md:space-y-6'>
+    <div className='min-w-0 space-y-3 sm:space-y-5 md:space-y-6'>
       {videoUrl && (
         <section
           aria-labelledby='unit-video-heading'
-          className='overflow-hidden rounded-[24px] border border-black/5 bg-white shadow-sm'
+          className='min-w-0 overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm'
         >
           <h2
             id='unit-video-heading'
-            className='flex items-center gap-2 px-4 py-3.5 text-sm font-semibold text-[#1a1a1a] sm:px-6'
+            className='flex items-center gap-2 px-3 py-3 text-sm font-semibold text-[#1a1a1a] sm:px-6'
           >
             <Play size={16} aria-hidden='true' className='text-[#5A5A40]' />
             Lesson video
@@ -54,8 +54,9 @@ export function UnitLessonView({
               playsInline
               preload='metadata'
               onPlay={() => {
-                if (audio.current && !audio.current.paused)
+                if (audio.current && !audio.current.paused) {
                   audio.current.pause();
+                }
                 onPlayback?.('watch');
               }}
               className='block aspect-video w-full bg-black object-contain'
@@ -67,7 +68,7 @@ export function UnitLessonView({
       {audioUrl && (
         <section
           aria-labelledby='unit-audio-heading'
-          className='rounded-[24px] border border-black/5 bg-[#faf9f4] p-4 sm:p-6'
+          className='min-w-0 rounded-2xl border border-black/5 bg-[#faf9f4] p-3 sm:p-6'
         >
           <h2
             id='unit-audio-heading'
@@ -83,17 +84,19 @@ export function UnitLessonView({
             controls
             preload='none'
             onPlay={() => {
-              if (video.current && !video.current.paused) video.current.pause();
+              if (video.current && !video.current.paused) {
+                video.current.pause();
+              }
               onPlayback?.('listen');
             }}
-            className='block w-full'
+            className='block w-full max-w-full min-w-0'
           />
         </section>
       )}
 
       <article
         aria-labelledby='unit-notes-heading'
-        className='rounded-[24px] border border-black/5 bg-white p-4 shadow-sm sm:p-8'
+        className='min-w-0 bg-white py-2 sm:rounded-[24px] sm:border sm:border-black/5 sm:p-8 sm:shadow-sm'
       >
         {(videoUrl || audioUrl) && (
           <h2
@@ -113,4 +116,4 @@ export function UnitLessonView({
       </article>
     </div>
   );
-}
+};
