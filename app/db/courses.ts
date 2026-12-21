@@ -797,6 +797,21 @@ export const addModule = async (
   }
 };
 
+export const updateModuleTitle = async (
+  courseId: string,
+  moduleId: string,
+  title: string,
+): Promise<{ id: string; title: string } | null> => {
+  const db = getDb();
+  const [updated] = await db
+    .update(modules)
+    .set({ title, updatedAt: new Date().toISOString() })
+    .where(and(eq(modules.id, moduleId), eq(modules.courseId, courseId)))
+    .returning({ id: modules.id, title: modules.title });
+
+  return updated ?? null;
+};
+
 export const updateModuleRawText = async (
   moduleId: string,
   rawText: string,

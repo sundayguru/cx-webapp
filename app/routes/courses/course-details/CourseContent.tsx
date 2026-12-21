@@ -6,10 +6,11 @@ import {
   MessageSquare,
   MoreVertical,
   Play,
-  Sparkles,
+  Pencil,
   Trash2,
 } from 'lucide-react';
 import type { CourseContentProps } from './types';
+import { ModuleTitleEditor } from './ModuleTitleEditor';
 
 export const CourseContent = ({
   courseId,
@@ -27,6 +28,12 @@ export const CourseContent = ({
 }: CourseContentProps) => {
   const [openMenuModuleId, setOpenMenuModuleId] = useState<string | null>(null);
   const [openMenuUnitId, setOpenMenuUnitId] = useState<string | null>(null);
+  const [editingModuleId, setEditingModuleId] = useState<string | null>(null);
+  const activeEditingModuleId = modules.some(
+    (module) => module.id === editingModuleId,
+  )
+    ? editingModuleId
+    : null;
 
   const toggleMenu = (moduleId: string) => {
     setOpenMenuUnitId(null);
@@ -70,12 +77,12 @@ export const CourseContent = ({
               key={module.id}
               className='relative overflow-visible rounded-[24px] border border-black/5 bg-[#fbfbf8] shadow-sm'
             >
-              <div className='flex items-center justify-between gap-4 border-b border-black/5 bg-white px-6 py-5'>
-                <div>
+              <div className='flex items-start justify-between gap-3 border-b border-black/5 bg-white px-4 py-5 sm:gap-4 sm:px-6'>
+                <div className='min-w-0 flex-1'>
                   <p className='mb-1 text-[11px] font-bold tracking-[0.2em] text-black/35 uppercase'>
                     Module {moduleIndex + 1}
                   </p>
-                  <h3 className='text-xl font-bold text-[#1a1a1a]'>
+                  <h3 className='text-xl font-bold break-words text-[#1a1a1a]'>
                     {module.title}
                   </h3>
                   {module.description ? (
@@ -84,17 +91,30 @@ export const CourseContent = ({
                     </p>
                   ) : null}
                 </div>
-                <div className='flex items-center gap-3'>
+                <div className='flex shrink-0 items-center gap-2 sm:gap-3'>
                   {isInstructor ? (
                     <div className='relative'>
                       <button
                         onClick={() => toggleMenu(module.id)}
-                        className='flex h-8 w-8 items-center justify-center rounded-full border border-black/10 text-black/60 transition-all hover:bg-black/5'
+                        aria-label={`Module actions: ${module.title}`}
+                        aria-expanded={openMenuModuleId === module.id}
+                        className='flex h-11 w-11 items-center justify-center rounded-full border border-black/10 text-black/60 transition-all hover:bg-black/5 sm:h-8 sm:w-8'
                       >
                         <MoreVertical size={16} />
                       </button>
                       {openMenuModuleId === module.id && (
                         <div className='absolute top-10 right-0 z-20 min-w-[160px] rounded-xl border border-black/10 bg-white py-1 shadow-lg'>
+                          <button
+                            onClick={() => {
+                              setEditingModuleId(module.id);
+                              setOpenMenuModuleId(null);
+                            }}
+                            disabled={activeEditingModuleId !== null}
+                            className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5 disabled:opacity-50'
+                          >
+                            <Pencil size={14} />
+                            Edit Title
+                          </button>
                           {module.rawText?.trim() ? (
                             <>
                               <button
@@ -141,11 +161,23 @@ export const CourseContent = ({
                       )}
                     </div>
                   ) : null}
-                  <span className='rounded-full bg-black/5 px-3 py-1 text-xs font-bold tracking-wider text-black/45 uppercase'>
+                  <span className='rounded-full bg-black/5 px-2 py-1 text-xs font-bold whitespace-nowrap text-black/45 uppercase sm:px-3 sm:tracking-wider'>
                     {module.units.length} Units
                   </span>
                 </div>
               </div>
+
+              {isInstructor && activeEditingModuleId === module.id && (
+                <div className='border-b border-black/5 bg-white px-4 py-4 sm:px-6'>
+                  <ModuleTitleEditor
+                    key={module.id}
+                    courseId={courseId}
+                    moduleId={module.id}
+                    title={module.title}
+                    onClose={() => setEditingModuleId(null)}
+                  />
+                </div>
+              )}
 
               <div className='divide-y divide-black/5'>
                 {module.units.length > 0 ? (
