@@ -1,6 +1,6 @@
 import type { Route } from './+types/users';
 import { data, Form, Link, useFetcher } from 'react-router';
-import { and, desc, eq, like, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, like, or, sql } from 'drizzle-orm';
 import {
   Crown,
   Search,
@@ -8,10 +8,14 @@ import {
   ShieldAlert,
   UserCheck,
   UserX,
+  Trash2,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getDb } from '~/db/connection';
-import { users, type SelectUser } from '~/db/schemas';
+import { courses, users } from '~/db/schemas';
+import { deleteUserAndRecords } from '~/db/delete-user.server';
+import { handleDeleteUserAction } from './delete-user-action.server';
+import { DeleteUserModal } from '~/components/admin/DeleteUserModal';
 import { getUserFromRequest } from '~/utils/session.server';
 import { useToast } from '~/utils/useToast';
 
@@ -21,6 +25,8 @@ type ActionData = {
   success?: boolean;
   message?: string;
   error?: string;
+  deletedUserId?: string;
+  filesPending?: boolean;
 };
 
 const getPaginationHref = (query: string, page: number) => {
@@ -42,15 +48,15 @@ const getPaginationHref = (query: string, page: number) => {
 export const loader = async ({ request }: Route.LoaderArgs) => {
   const user = await getUserFromRequest(request);
 
-  if (!user || !user.isAdmin) {
+  if (!user || !user.isAdmin || user.isBanned) {
     throw data({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const url = new URL(request.url);
   const query = url.searchParams.get('q')?.trim() ?? '';
   const rawPage = Number(url.searchParams.get('page') ?? '1');
-  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
-  const offset = (page - 1) * USERS_PAGE_SIZE;
+  const page =
+    Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
   const db = getDb();
   const conditions = [];
 
@@ -68,8 +74,19 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     );
   }
 
-  const userQuery = db.select().from(users);
-  const countQuery = db.select({ id: users.id }).from(users);
+  const userQuery = db
+    .select({
+      id: users.id,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      email: users.email,
+      isAdmin: users.isAdmin,
+      isDeactivated: users.isDeactivated,
+      isBanned: users.isBanned,
+      ownedCourses: sql<number>`(SELECT COUNT(*) FROM ${courses} WHERE ${courses.createdBy} = ${users.id})`,
+    })
+    .from(users);
+  const countQuery = db.select({ total: count() }).from(users);
 
   if (conditions.length > 0) {
     const whereClause = and(...conditions);
@@ -77,26 +94,27 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     countQuery.where(whereClause);
   }
 
-  const [pagedUsers, totalRows] = await Promise.all([
-    userQuery.orderBy(desc(users.createdAt)).limit(USERS_PAGE_SIZE).offset(offset),
-    countQuery,
-  ]);
-
-  const total = totalRows.length;
+  const [{ total }] = await countQuery;
   const totalPages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedUsers = await userQuery
+    .orderBy(desc(users.createdAt))
+    .limit(USERS_PAGE_SIZE)
+    .offset((currentPage - 1) * USERS_PAGE_SIZE);
 
   return {
+    viewerId: user.id,
     users: pagedUsers,
     filters: {
       query,
     },
     pagination: {
-      page: Math.min(page, totalPages),
+      page: currentPage,
       pageSize: USERS_PAGE_SIZE,
       total,
       totalPages,
-      hasPreviousPage: page > 1,
-      hasNextPage: page < totalPages,
+      hasPreviousPage: currentPage > 1,
+      hasNextPage: currentPage < totalPages,
     },
   };
 };
@@ -104,16 +122,28 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 export const action = async ({ request }: Route.ActionArgs) => {
   const user = await getUserFromRequest(request);
 
-  if (!user || !user.isAdmin) {
+  if (!user || !user.isAdmin || user.isBanned) {
     return data({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const formData = await request.formData();
+  const formData = await request.formData().catch(() => null);
+  if (!formData) {
+    return data({ error: 'Invalid form data' }, { status: 400 });
+  }
   const intent = formData.get('intent');
   const targetUserId = formData.get('userId');
 
   if (typeof targetUserId !== 'string' || targetUserId.length === 0) {
     return data({ error: 'User ID is required' }, { status: 400 });
+  }
+
+  if (intent === 'deleteUser') {
+    return handleDeleteUserAction(
+      request,
+      user,
+      formData,
+      deleteUserAndRecords,
+    );
   }
 
   const db = getDb();
@@ -186,11 +216,17 @@ const StatusBadge = ({
   );
 };
 
+type AdminUser = Awaited<ReturnType<typeof loader>>['users'][number];
+
 const UserRow = ({
   user,
   fetcher,
+  viewerId,
+  onDelete,
 }: {
-  user: SelectUser;
+  user: AdminUser;
+  viewerId: string;
+  onDelete: (user: AdminUser) => void;
   fetcher: ReturnType<typeof useFetcher<ActionData>>;
 }) => (
   <tr key={user.id} className='transition-colors hover:bg-black/[0.02]'>
@@ -280,13 +316,25 @@ const UserRow = ({
             {user.isAdmin ? 'Remove Admin' : 'Make Admin'}
           </button>
         </fetcher.Form>
+        {user.id !== viewerId && (
+          <button
+            type='button'
+            disabled={fetcher.state !== 'idle'}
+            onClick={() => onDelete(user)}
+            className='flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50'
+          >
+            <Trash2 size={14} /> Delete
+          </button>
+        )}
       </div>
     </td>
   </tr>
 );
 
 export default function AdminUsersPage({ loaderData }: Route.ComponentProps) {
-  const { users: allUsers, filters, pagination } = loaderData;
+  const { users: allUsers, filters, pagination, viewerId } = loaderData;
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const deleteFetcher = useFetcher<ActionData>();
   const fetcher = useFetcher<ActionData>();
   const { showToast } = useToast();
 
@@ -302,6 +350,18 @@ export default function AdminUsersPage({ loaderData }: Route.ComponentProps) {
     }
   }, [fetcher.data, fetcher.state, showToast]);
 
+  useEffect(() => {
+    if (deleteFetcher.state !== 'idle' || !deleteFetcher.data) {
+      return;
+    }
+    if (deleteFetcher.data.success && deleteFetcher.data.message) {
+      showToast({
+        tone: deleteFetcher.data.filesPending ? 'error' : 'success',
+        message: deleteFetcher.data.message,
+      });
+    }
+  }, [deleteFetcher.state, deleteFetcher.data, showToast]);
+
   return (
     <div className='relative mx-auto max-w-6xl flex-1 px-4 py-8'>
       <div className='mb-8'>
@@ -312,7 +372,10 @@ export default function AdminUsersPage({ loaderData }: Route.ComponentProps) {
       </div>
 
       <div className='mb-6 rounded-[24px] border border-black/5 bg-white p-4 shadow-sm sm:p-5'>
-        <Form method='get' className='flex flex-col gap-3 md:flex-row md:items-center'>
+        <Form
+          method='get'
+          className='flex flex-col gap-3 md:flex-row md:items-center'
+        >
           <label className='relative flex-1'>
             <Search
               size={16}
@@ -323,7 +386,7 @@ export default function AdminUsersPage({ loaderData }: Route.ComponentProps) {
               name='q'
               defaultValue={filters.query}
               placeholder='Search by name or email'
-              className='w-full rounded-2xl border border-black/10 bg-[#faf9f4] py-3 pr-4 pl-11 text-sm text-[#1a1a1a] outline-none transition focus:border-[#5A5A40]'
+              className='w-full rounded-2xl border border-black/10 bg-[#faf9f4] py-3 pr-4 pl-11 text-sm text-[#1a1a1a] transition outline-none focus:border-[#5A5A40]'
             />
           </label>
           <div className='flex items-center gap-3'>
@@ -347,7 +410,9 @@ export default function AdminUsersPage({ loaderData }: Route.ComponentProps) {
         <div className='mt-4 flex flex-col gap-2 text-sm text-black/50 sm:flex-row sm:items-center sm:justify-between'>
           <p>
             Showing{' '}
-            <span className='font-semibold text-[#1a1a1a]'>{allUsers.length}</span>{' '}
+            <span className='font-semibold text-[#1a1a1a]'>
+              {allUsers.length}
+            </span>{' '}
             of{' '}
             <span className='font-semibold text-[#1a1a1a]'>
               {pagination.total}
@@ -380,11 +445,23 @@ export default function AdminUsersPage({ loaderData }: Route.ComponentProps) {
             </thead>
             <tbody className='divide-y divide-black/5'>
               {allUsers.map((user) => (
-                <UserRow key={user.id} user={user} fetcher={fetcher} />
+                <UserRow
+                  key={user.id}
+                  user={user}
+                  fetcher={fetcher}
+                  viewerId={viewerId}
+                  onDelete={(target) => {
+                    deleteFetcher.reset();
+                    setDeleteTarget(target);
+                  }}
+                />
               ))}
               {allUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className='px-6 py-8 text-center text-black/40'>
+                  <td
+                    colSpan={4}
+                    className='px-6 py-8 text-center text-black/40'
+                  >
                     No users found.
                   </td>
                 </tr>
@@ -394,6 +471,27 @@ export default function AdminUsersPage({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
+      {deleteTarget &&
+        deleteFetcher.data?.deletedUserId !== deleteTarget.id && (
+          <DeleteUserModal
+            key={deleteTarget.id}
+            user={deleteTarget}
+            busy={deleteFetcher.state !== 'idle'}
+            error={deleteFetcher.data?.error}
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={(confirmation) => {
+              deleteFetcher.submit(
+                {
+                  intent: 'deleteUser',
+                  userId: deleteTarget.id,
+                  confirmation,
+                  ownedCourses: String(deleteTarget.ownedCourses),
+                },
+                { method: 'post' },
+              );
+            }}
+          />
+        )}
       <div className='mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
         <p className='text-sm text-black/45'>
           Use search to narrow down accounts, then page through the results.

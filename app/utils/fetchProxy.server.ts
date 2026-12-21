@@ -1,7 +1,5 @@
 import { HTTPError } from './HTTPError';
 import { logError } from './logger';
-import { removeTrailingSlashes } from './removeTrailingSlashes';
-import { removeLeadingSlashes } from './removeLeadingSlashes';
 
 // Make it a build time env var in vite.
 
@@ -16,7 +14,7 @@ export const fetchProxy = async <T = unknown>(
   init: RequestInit = { headers: {} },
   baseUrl: string = import.meta.env.VITE_AI_BASE_API_URL,
 ) => {
-  const endpoint = `${removeTrailingSlashes(baseUrl)}/${removeLeadingSlashes(path)}`;
+  const endpoint = `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
   const normalizedHeaders = new Headers(init?.headers);
   const acceptHeader = normalizedHeaders.get('Accept') || 'application/json';
   normalizedHeaders.set('Authorization', `Bearer ${accessToken}`);
