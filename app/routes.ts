@@ -72,6 +72,10 @@ export default [
       'routes/api/courses/$id.add-module.tsx',
     ),
     route(
+      'api/courses/:id/modules/:moduleId/title',
+      'routes/api/courses/$id.modules.$moduleId.title.tsx',
+    ),
+    route(
       'api/courses/:id/tag-raw-text',
       'routes/api/courses/tag-raw-text.tsx',
     ),
