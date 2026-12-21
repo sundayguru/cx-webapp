@@ -8,9 +8,10 @@ import {
   PlusCircle,
   Bell,
   Settings,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
 
 type NavItem = {
   to: string;
@@ -55,22 +56,22 @@ export const Header = () => {
       <div className='mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'>
         <div className='flex h-16 items-center justify-between'>
           {/* Left Section: Logo & Mobile Toggle */}
-          <div className='flex items-center gap-4'>
+          <div className='flex min-w-0 items-center gap-1 sm:gap-4'>
             <button
               onClick={() => setShowMobileMenu(!showMobileMenu)}
-              className='flex h-10 w-10 items-center justify-center rounded-lg text-black/60 transition-colors hover:bg-black/5 hover:text-black/80 md:hidden'
+              className='flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-black/60 transition-colors hover:bg-black/5 hover:text-black/80 md:hidden'
               aria-label='Toggle menu'
             >
               {showMobileMenu ? <X size={24} /> : <Menu size={24} />}
             </button>
 
-            <Link to='/' className='flex items-center gap-3'>
-              <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-[#5A5A40]'>
+            <Link to='/' className='flex min-w-0 items-center gap-1.5 sm:gap-3'>
+              <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#5A5A40] sm:size-10'>
                 <GraduationCap className='h-6 w-6 text-white' />
               </div>
               <img
                 src='/logo.svg'
-                className='w-30'
+                className='w-24 min-w-0 sm:w-30'
                 alt='CourseX'
               />
             </Link>
@@ -85,10 +86,11 @@ export const Header = () => {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${active
+                  className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                    active
                       ? 'bg-[#5A5A40]/10 text-[#5A5A40]'
                       : 'text-black/60 hover:bg-black/5 hover:text-black/80'
-                    }`}
+                  }`}
                 >
                   <Icon size={18} />
                   {item.label}
@@ -104,10 +106,11 @@ export const Header = () => {
                     <Link
                       key={item.to}
                       to={item.to}
-                      className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${active
+                      className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                        active
                           ? 'bg-purple-100 text-purple-700'
                           : 'text-purple-600 hover:bg-purple-50 hover:text-purple-700'
-                        }`}
+                      }`}
                     >
                       <Icon size={18} />
                       {item.label}
@@ -180,10 +183,11 @@ export const Header = () => {
                   key={item.to}
                   to={item.to}
                   onClick={() => setShowMobileMenu(false)}
-                  className={`flex items-center gap-3 rounded-xl px-4 py-3 text-base font-medium transition-colors ${active
+                  className={`flex items-center gap-3 rounded-xl px-4 py-3 text-base font-medium transition-colors ${
+                    active
                       ? 'bg-[#5A5A40]/10 text-[#5A5A40]'
                       : 'text-black/60 hover:bg-black/5 hover:text-black/80'
-                    }`}
+                  }`}
                 >
                   <Icon size={20} />
                   {item.label}
@@ -203,10 +207,11 @@ export const Header = () => {
                       key={item.to}
                       to={item.to}
                       onClick={() => setShowMobileMenu(false)}
-                      className={`flex items-center gap-3 rounded-xl px-4 py-3 text-base font-medium transition-colors ${active
+                      className={`flex items-center gap-3 rounded-xl px-4 py-3 text-base font-medium transition-colors ${
+                        active
                           ? 'bg-purple-100 text-purple-700'
                           : 'text-purple-600 hover:bg-purple-50 hover:text-purple-700'
-                        }`}
+                      }`}
                     >
                       <Icon size={20} />
                       {item.label}
