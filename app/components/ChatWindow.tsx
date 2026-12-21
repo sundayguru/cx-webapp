@@ -140,7 +140,7 @@ export const ChatWindow = ({
           initial={{ opacity: 0, y: 20, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.98 }}
-          className='fixed right-6 bottom-6 z-50 flex h-[600px] w-full max-w-md flex-col overflow-hidden rounded-[32px] border border-black/10 bg-white shadow-2xl'
+          className='fixed inset-x-2 bottom-2 z-[60] flex h-[min(600px,calc(100dvh-1rem))] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-full sm:max-w-md sm:rounded-[32px]'
         >
           <div className='flex items-center justify-between border-b border-black/5 bg-[#faf9f4] px-5 py-4'>
             <div className='flex items-center gap-3'>
@@ -165,10 +165,11 @@ export const ChatWindow = ({
               {isAdmin && (
                 <button
                   onClick={() => setShowSettings(!showSettings)}
-                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${showSettings
+                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                    showSettings
                       ? 'bg-[#5A5A40] text-white'
                       : 'text-black/40 hover:bg-black/5 hover:text-black/60'
-                    }`}
+                  }`}
                   title='Settings'
                 >
                   <Settings2 size={16} />
@@ -251,14 +252,16 @@ export const ChatWindow = ({
                 {messages.map((message, index) => (
                   <div
                     key={index}
-                    className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'
-                      }`}
+                    className={`flex ${
+                      message.role === 'user' ? 'justify-end' : 'justify-start'
+                    }`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 ${message.role === 'user'
+                      className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                        message.role === 'user'
                           ? 'bg-[#5A5A40] text-white'
                           : 'bg-[#f5f5f0] text-[#1a1a1a]'
-                        }`}
+                      }`}
                     >
                       {message.role === 'assistant' ? (
                         <Markdown
@@ -294,7 +297,7 @@ export const ChatWindow = ({
                 onChange={(event) => setInput(event.target.value)}
                 placeholder='Ask a question...'
                 disabled={isLoading}
-                className='flex-1 rounded-2xl border border-black/10 bg-[#faf9f4] px-4 py-3 text-sm text-[#1a1a1a] outline-none placeholder:text-black/30 focus:border-[#5A5A40] focus:bg-white disabled:opacity-50'
+                className='min-w-0 flex-1 rounded-2xl border border-black/10 bg-[#faf9f4] px-4 py-3 text-sm text-[#1a1a1a] outline-none placeholder:text-black/30 focus:border-[#5A5A40] focus:bg-white disabled:opacity-50'
               />
               <button
                 type='submit'
