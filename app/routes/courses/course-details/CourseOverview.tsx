@@ -18,6 +18,7 @@ import type { SelectAuthor } from '~/db/schemas/authors';
 import type { SelectCourse } from '~/db/schemas/courses';
 import type { SelectSchool } from '~/db/schemas/schools';
 import type { CourseProgressStats } from '~/db/quizzes';
+import { CourseDescription } from '~/components/CourseDescription';
 import { CourseContributorBadge } from '~/components/CourseContributorBadge';
 import type { CourseContributor } from '~/types/course';
 import * as analytics from '~/utils/analytics';
@@ -90,9 +91,10 @@ export const CourseOverview = ({
         <h1 className='mb-6 max-w-4xl font-serif text-3xl leading-tight text-[#1a1a1a] md:text-6xl'>
           {course.title}
         </h1>
-        <p className='max-w-3xl font-serif text-xl leading-relaxed text-black/55 italic'>
-          {course.description}
-        </p>
+        <CourseDescription
+          description={course.description}
+          className='max-w-3xl text-base leading-relaxed text-black/70 sm:text-lg'
+        />
         {isDraft && isCourseCreator ? (
           <div className='mt-6 max-w-3xl rounded-[24px] border border-orange-200 bg-orange-50 px-5 py-4 text-sm text-orange-900'>
             <p>

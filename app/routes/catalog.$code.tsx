@@ -1,12 +1,14 @@
 import type { Route } from './+types/catalog.$code';
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { data, Link } from 'react-router';
+import { CourseDescription } from '~/components/CourseDescription';
 import { PublicStudyHeader } from '~/components/PublicStudyHeader';
 import { getPublicCourseSummary } from '~/db/public-courses.server';
 import {
   discoveryMeta,
   isDiscoveryHost,
   plainSummary,
+  plainCourseDescription,
   publicCoursePath,
 } from '~/utils/discovery';
 import { useUser } from '~/utils/useUser';
@@ -22,7 +24,7 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
 
   return {
     indexable: isDiscoveryHost(request.url),
-    course: { ...summary, description: plainSummary(summary.description, 650) },
+    course: summary,
     studyPath: `/courses/${encodeURIComponent(id)}`,
   };
 };
@@ -39,7 +41,7 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
   return discoveryMeta({
     title: `${course.code}: ${plainSummary(course.title, 64)} | CourseXQuiz`,
     description:
-      plainSummary(course.description, 160) ||
+      plainCourseDescription(course.description, 160) ||
       `Preview ${course.code} on CourseXQuiz and sign in to study.`,
     path: publicCoursePath(course.code),
     indexable,
@@ -85,9 +87,10 @@ export default function CoursePreview({ loaderData }: Route.ComponentProps) {
               {course.title}
             </h1>
             {course.description && (
-              <p className='mt-5 max-w-2xl text-base leading-relaxed [overflow-wrap:anywhere] text-[#486153] sm:text-lg'>
-                {course.description}
-              </p>
+              <CourseDescription
+                description={course.description}
+                className='mt-5 max-w-2xl text-base leading-relaxed text-[#486153] sm:text-lg'
+              />
             )}
           </div>
           <aside className='flex flex-col justify-center border-t border-[#17322b]/15 bg-[#e6f0e2] p-6 sm:p-10 lg:border-t-0 lg:border-l lg:p-12'>

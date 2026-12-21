@@ -267,10 +267,15 @@ const CourseDetailsStep = ({ formData, updateFormData }: StepProps) => {
         </div>
 
         <div className='md:col-span-2'>
-          <label className='mb-1 block text-[10px] font-bold tracking-widest text-black/40 uppercase'>
+          <label
+            htmlFor='course-description'
+            className='mb-1 block text-[10px] font-bold tracking-widest text-black/40 uppercase'
+          >
             Detailed Description
           </label>
           <textarea
+            id='course-description'
+            aria-describedby='course-description-help'
             value={formData.description}
             onChange={(e) => updateFormData({ description: e.target.value })}
             className='w-full rounded-xl border border-black/10 px-4 py-3 transition-all outline-none focus:ring-2 focus:ring-[#5A5A40]'
@@ -278,6 +283,14 @@ const CourseDetailsStep = ({ formData, updateFormData }: StepProps) => {
             rows={4}
             required
           />
+          <p
+            id='course-description-help'
+            className='mt-2 text-xs leading-relaxed text-black/60'
+          >
+            Markdown is supported. Use{' '}
+            <code>[Link label](https://example.com)</code> for a clickable link,
+            **bold** for emphasis, or - for a bullet list.
+          </p>
         </div>
       </div>
     </div>

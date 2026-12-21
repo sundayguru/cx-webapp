@@ -21,6 +21,17 @@ export const plainSummary = (value: string, limit: number) => {
   return `${lastSpace > limit * 0.6 ? cut.slice(0, lastSpace) : cut}…`;
 };
 
+// Keep search snippets and metadata plain; preserve the visible link label.
+export const plainCourseDescription = (value: string, limit: number) =>
+  plainSummary(
+    value
+      .replace(/!?\[([^\]]*)\]\([^\n]*?\)/g, '$1')
+      .replace(/https?:\/\/[^\s]+/gi, '')
+      .replace(/^\s{0,3}(?:#{1,6}\s+|[-+]\s+|\d+\.\s+|>\s*)/gm, '')
+      .replace(/(\*\*|__|\*|_|`)(.*?)\1/g, '$2'),
+    limit,
+  );
+
 export const discoveryMeta = ({
   title,
   description,

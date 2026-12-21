@@ -66,11 +66,14 @@ const setViewer = (id: string, isAdmin: boolean) =>
     isAdmin,
   } as NonNullable<Awaited<ReturnType<typeof getUserFromRequest>>>);
 
-const renderOverview = (learnerCount?: number) =>
+const renderOverview = (
+  learnerCount?: number,
+  description = course.description,
+) =>
   renderToStaticMarkup(
     <MemoryRouter>
       <CourseOverview
-        course={course}
+        course={{ ...course, description }}
         contributor={contributor}
         school={null}
         author={null}
@@ -125,6 +128,16 @@ describe('course enrollment count privacy', () => {
     expect(getEnrollmentCount).toHaveBeenCalledWith('course');
     vi.mocked(getEnrollmentCount).mockResolvedValue(0);
     expect(await loader(args)).toHaveProperty('enrollmentCount', 0);
+  });
+
+  it('renders clickable link labels in the actual course overview', () => {
+    const html = renderOverview(
+      undefined,
+      '[Course website](https://example.com/course)',
+    );
+    expect(html).toContain('href="https://example.com/course"');
+    expect(html).toContain('>Course website</a>');
+    expect(html).not.toContain('[Course website]');
   });
 
   it('hides the entire learners card if no count was provided', () => {
