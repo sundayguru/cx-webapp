@@ -203,11 +203,19 @@ const UnitPageContent = ({
   const lessonTab = useRef<HTMLButtonElement>(null);
   const quizTab = useRef<HTMLButtonElement>(null);
   const unitScroller = useRef<HTMLDivElement>(null);
+  const unitContainer = useRef<HTMLDivElement>(null);
 
   const selectUnitView = (next: 'lesson' | 'quiz') => {
-    if (next === mode) return;
+    if (next === mode) {
+      return;
+    }
     setMode(next);
-    if (unitScroller.current) unitScroller.current.scrollTop = 0;
+    if (unitScroller.current) {
+      unitScroller.current.scrollTop = 0;
+    }
+    if (window.matchMedia('(width < 64rem)').matches) {
+      unitContainer.current?.scrollIntoView({ block: 'start' });
+    }
   };
 
   const [showChat, setShowChat] = useState(false);
@@ -951,6 +959,7 @@ const UnitPageContent = ({
           {isMobile ? (
             <button
               onClick={() => setShowSidebarDrawer(false)}
+              aria-label='Close unit navigation'
               className='flex h-10 w-10 items-center justify-center rounded-full border border-black/10 text-black/45 transition-colors hover:bg-black/5 hover:text-black'
             >
               <X size={18} />
@@ -991,7 +1000,7 @@ const UnitPageContent = ({
                     >
                       <span
                         className={cx(
-                          'flex h-6 w-6 items-center justify-center rounded-full border text-[10px]',
+                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px]',
                           isActive
                             ? 'border-white/20 bg-white/10'
                             : isUnitComplete
@@ -1007,7 +1016,9 @@ const UnitPageContent = ({
                           unit.order + 1
                         )}
                       </span>
-                      <span className='flex-1'>{unit.title}</span>
+                      <span className='min-w-0 flex-1 break-words'>
+                        {unit.title}
+                      </span>
                     </Link>
                   );
                 })}
@@ -1049,19 +1060,22 @@ const UnitPageContent = ({
   };
 
   return (
-    <div className='min-h-[calc(100vh-8rem)] overflow-hidden rounded-[24px] border border-black/5 bg-white shadow-[0_30px_80px_-30px_rgba(0,0,0,0.25)] md:h-[calc(100vh-8rem)] md:rounded-[36px]'>
-      <div className='flex h-full min-h-0 flex-col lg:flex-row'>
-        <aside className='hidden w-80 border-r border-black/5 bg-[#faf9f4] lg:block'>
+    <div
+      ref={unitContainer}
+      className='min-h-[calc(100dvh-8rem)] min-w-0 scroll-mt-16 rounded-2xl border border-black/5 bg-white lg:h-[calc(100dvh-8rem)] lg:overflow-hidden lg:rounded-[36px] lg:shadow-[0_30px_80px_-30px_rgba(0,0,0,0.25)]'
+    >
+      <div className='flex min-h-0 flex-col lg:h-full lg:flex-row'>
+        <aside className='hidden w-72 shrink-0 border-r border-black/5 bg-[#faf9f4] lg:block'>
           {renderUnitSidebar()}
         </aside>
 
-        <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-          <div className='sticky top-0 z-10 flex flex-col gap-3 border-b border-black/5 bg-white/90 px-4 py-3 backdrop-blur-md md:px-8 xl:h-16 xl:flex-row xl:items-center xl:justify-between xl:py-0'>
-            <div className='min-w-0'>
+        <div className='flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden'>
+          <div className='sticky top-16 z-20 flex scroll-mt-16 flex-col gap-2 rounded-t-2xl border-b border-black/5 bg-white/95 px-3 py-2 backdrop-blur-md sm:px-5 lg:top-0 lg:scroll-mt-0 lg:rounded-none xl:h-16 xl:flex-row xl:items-center xl:justify-between xl:py-0'>
+            <div className='order-2 min-w-0 xl:order-1'>
               <div
                 role='tablist'
                 aria-label='Unit views'
-                className='flex w-full gap-1 rounded-2xl bg-black/5 p-1 sm:w-fit'
+                className='flex w-full gap-1 rounded-xl bg-black/5 p-1 xl:w-fit'
                 onKeyDown={(event) => {
                   let next: 'lesson' | 'quiz';
                   switch (event.key) {
@@ -1093,7 +1107,7 @@ const UnitPageContent = ({
                   tabIndex={mode === 'lesson' ? 0 : -1}
                   onClick={() => selectUnitView('lesson')}
                   className={cx(
-                    'flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#5A5A40] sm:flex-none md:px-4',
+                    'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#5A5A40] xl:min-h-9 xl:flex-none xl:px-4',
                     mode === 'lesson'
                       ? 'bg-white text-[#1a1a1a] shadow-sm'
                       : 'text-black/60 hover:text-[#1a1a1a]',
@@ -1115,7 +1129,7 @@ const UnitPageContent = ({
                     analytics.trackQuizStart(currentUnit.title);
                   }}
                   className={cx(
-                    'flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#5A5A40] sm:flex-none md:px-4',
+                    'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#5A5A40] xl:min-h-9 xl:flex-none xl:px-4',
                     mode === 'quiz'
                       ? 'bg-white text-[#1a1a1a] shadow-sm'
                       : 'text-black/60 hover:text-[#1a1a1a]',
@@ -1132,18 +1146,20 @@ const UnitPageContent = ({
               </div>
             </div>
 
-            <div className='flex flex-wrap items-center gap-2 sm:gap-3 xl:flex-nowrap'>
+            <div className='order-1 flex min-w-0 items-center gap-2 sm:gap-3 lg:flex-wrap xl:order-2 xl:flex-nowrap'>
               <button
                 onClick={() => setShowSidebarDrawer(true)}
-                className='inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2 text-sm font-medium text-black/60 transition-all hover:bg-black/5 lg:hidden'
+                className='inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/10 px-3 py-2 text-sm font-medium text-black/70 transition-all hover:bg-black/5 lg:hidden'
               >
                 <PanelLeft size={18} />
                 Units
               </button>
               <button
                 onClick={markAsComplete}
+                aria-pressed={isCompleted}
+                disabled={completeFetcher.state !== 'idle'}
                 className={cx(
-                  'flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-all',
+                  'ml-auto flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-bold transition-all lg:ml-0 lg:min-h-10 lg:px-3',
                   isCompleted
                     ? 'bg-green-100 text-green-700'
                     : 'bg-green-50 text-green-700 hover:bg-green-100',
@@ -1156,7 +1172,7 @@ const UnitPageContent = ({
                 <button
                   aria-label='View course material'
                   onClick={() => setShowCourseMaterialModal(true)}
-                  className='inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2 text-sm font-medium text-black/60 transition-all hover:bg-black/5'
+                  className='hidden min-h-10 items-center gap-2 rounded-xl border border-black/10 px-3 py-2 text-sm font-medium text-black/60 transition-all hover:bg-black/5 lg:inline-flex'
                 >
                   <FileText size={18} />
                   PDF
@@ -1164,7 +1180,7 @@ const UnitPageContent = ({
               ) : null}
               <Link
                 to={`/courses/${course?.course.id}/community`}
-                className='inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2 text-sm font-medium text-black/60 transition-all hover:bg-black/5'
+                className='hidden min-h-10 items-center gap-2 rounded-xl border border-black/10 px-3 py-2 text-sm font-medium text-black/60 transition-all hover:bg-black/5 lg:inline-flex'
               >
                 <Users size={18} />
                 Community
@@ -1172,8 +1188,10 @@ const UnitPageContent = ({
               <div className='relative'>
                 <button
                   onClick={() => setShowMoreMenu(!showMoreMenu)}
+                  aria-label='More unit actions'
+                  aria-expanded={showMoreMenu}
                   className={cx(
-                    'flex h-10 w-10 items-center justify-center rounded-full border transition-all',
+                    'flex size-11 shrink-0 items-center justify-center rounded-xl border transition-all lg:size-10',
                     showMoreMenu
                       ? 'border-[#5A5A40] bg-[#5A5A40] text-white'
                       : 'border-black/10 text-black/60 hover:bg-black/5',
@@ -1182,14 +1200,14 @@ const UnitPageContent = ({
                   <MoreVertical size={18} />
                 </button>
                 {showMoreMenu && (
-                  <div className='absolute top-12 right-0 z-20 min-w-[200px] rounded-xl border border-black/10 bg-white py-1 shadow-lg'>
+                  <div className='absolute top-12 right-0 z-30 max-h-[min(60dvh,26rem)] w-60 max-w-[calc(100vw-2.5rem)] overflow-y-auto rounded-xl border border-black/10 bg-white py-1 shadow-lg'>
                     <button
                       onClick={() => {
                         setShowMoreMenu(false);
                         setShowChat((visible) => !visible);
                         analytics.trackAskAI(currentUnit.title);
                       }}
-                      className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                      className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                     >
                       <MessageCircle size={16} />
                       Ask AI
@@ -1199,7 +1217,7 @@ const UnitPageContent = ({
                         setShowMoreMenu(false);
                         toggleBookmark();
                       }}
-                      className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                      className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                     >
                       <Bookmark size={16} />
                       {isBookmarked ? 'Bookmarked' : 'Bookmark'}
@@ -1209,7 +1227,7 @@ const UnitPageContent = ({
                         setShowMoreMenu(false);
                         setShowSummary(true);
                       }}
-                      className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                      className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                     >
                       <Sparkles size={16} />
                       Summary
@@ -1218,11 +1236,31 @@ const UnitPageContent = ({
                       onClick={() => {
                         launchTakeQuiz();
                       }}
-                      className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                      className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                     >
                       <HelpCircle size={16} />
                       Quiz Me
                     </button>
+                    <Link
+                      to={`/courses/${course?.course.id}/community`}
+                      onClick={() => setShowMoreMenu(false)}
+                      className='flex min-h-11 items-center gap-2 px-4 py-2 text-sm text-[#1a1a1a] hover:bg-black/5 lg:hidden'
+                    >
+                      <Users size={16} />
+                      Community
+                    </Link>
+                    {isInstructor && course?.course.contentKey ? (
+                      <button
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          setShowCourseMaterialModal(true);
+                        }}
+                        className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5 lg:hidden'
+                      >
+                        <FileText size={16} />
+                        View course material
+                      </button>
+                    ) : null}
                     {isInstructor ? (
                       <>
                         <div className='my-1 border-t border-black/5' />
@@ -1232,7 +1270,7 @@ const UnitPageContent = ({
                               setShowMoreMenu(false);
                               setShowViewAudioScriptModal(true);
                             }}
-                            className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                            className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                           >
                             <FileText size={16} />
                             View Audio Script
@@ -1244,7 +1282,7 @@ const UnitPageContent = ({
                             setShowGenerateAudioScriptModal(true);
                           }}
                           disabled={!currentUnit.content?.trim()}
-                          className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5 disabled:opacity-50'
+                          className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5 disabled:opacity-50'
                         >
                           <Sparkles size={16} />
                           Generate Unit Audio Script
@@ -1259,7 +1297,7 @@ const UnitPageContent = ({
                             !currentUnit.audioScript?.trim() ||
                             Boolean(currentUnit.audioUrl)
                           }
-                          className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5 disabled:opacity-50'
+                          className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5 disabled:opacity-50'
                         >
                           <Volume2 size={16} />
                           {isGeneratingAudio
@@ -1271,7 +1309,7 @@ const UnitPageContent = ({
                             setShowMoreMenu(false);
                             setShowUploadMediaModal(true);
                           }}
-                          className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                          className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                         >
                           <Upload size={16} />
                           Upload Unit Media
@@ -1285,7 +1323,7 @@ const UnitPageContent = ({
                             setShowMoreMenu(false);
                             setShowGenerateModal(true);
                           }}
-                          className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                          className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                         >
                           <Sparkles size={16} />
                           Generate Content
@@ -1295,7 +1333,7 @@ const UnitPageContent = ({
                             setShowMoreMenu(false);
                             setShowGenerateQuizModal(true);
                           }}
-                          className='flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
+                          className='flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#1a1a1a] hover:bg-black/5'
                         >
                           <HelpCircle size={16} />
                           Generate Quiz
@@ -1308,32 +1346,32 @@ const UnitPageContent = ({
             </div>
           </div>
 
-          <div className='flex min-h-0 flex-1 overflow-hidden'>
+          <div className='flex min-h-0 flex-1 lg:overflow-hidden'>
             <div
               ref={unitScroller}
-              className='min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:min-h-0 md:p-10 xl:p-12'
+              className='min-w-0 flex-1 px-3 py-4 sm:p-6 lg:min-h-0 lg:overflow-y-auto lg:p-8 xl:p-10'
             >
               <div className='mx-auto max-w-4xl'>
-                <div className='mb-8 flex flex-wrap items-center gap-3 text-sm text-black/40'>
+                <div className='mb-3 flex flex-wrap items-center gap-1.5 text-xs text-black/55 sm:mb-5 sm:gap-2 sm:text-sm'>
                   <Link
                     to={`/courses/${course?.course.id}`}
-                    className='transition-colors hover:text-[#5A5A40]'
+                    className='min-w-0 font-medium break-words transition-colors hover:text-[#5A5A40]'
                   >
                     {course?.course.title}
                   </Link>
                   <ChevronRight size={14} />
-                  <span>{currentUnit.moduleTitle}</span>
-                  <ChevronRight size={14} />
-                  <span className='text-black/60'>{currentUnit.title}</span>
+                  <span className='min-w-0 break-words'>
+                    {currentUnit.moduleTitle}
+                  </span>
                 </div>
 
-                <div className='mb-6 flex flex-wrap items-end justify-between gap-6 sm:mb-8'>
+                <div className='mb-4 sm:mb-6'>
                   <div>
-                    <p className='mb-3 text-[11px] font-bold tracking-[0.24em] text-[#5A5A40] uppercase'>
+                    <p className='mb-1.5 text-[11px] font-bold tracking-[0.16em] text-[#5A5A40] uppercase'>
                       Module {currentUnit.moduleIndex + 1} • Unit{' '}
                       {currentUnit.unitIndex + 1}
                     </p>
-                    <h1 className='font-serif text-3xl leading-tight text-[#1a1a1a] sm:text-4xl'>
+                    <h1 className='font-serif text-[1.8rem] leading-tight font-semibold break-words text-[#1a1a1a] sm:text-4xl'>
                       {currentUnit.title}
                     </h1>
                   </div>
@@ -1373,8 +1411,8 @@ const UnitPageContent = ({
                   hidden={mode !== 'quiz'}
                 >
                   {mode === 'quiz' ? (
-                    <div className='rounded-[24px] border border-black/5 bg-white p-4 shadow-sm sm:p-8'>
-                      <div className='mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between'>
+                    <div className='min-w-0 rounded-2xl border border-black/5 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-8'>
+                      <div className='mb-4 flex flex-col gap-3 sm:mb-8 lg:flex-row lg:items-start lg:justify-between'>
                         <div>
                           <h2 className='font-serif text-2xl text-[#1a1a1a]'>
                             Quiz Questions
@@ -1403,7 +1441,7 @@ const UnitPageContent = ({
 
                       {quizzes.length > 0 ? (
                         <div>
-                          <div className='mb-6 grid gap-4 rounded-[28px] border border-black/5 bg-[#faf9f4] p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end'>
+                          <div className='mb-4 grid min-w-0 gap-3 rounded-2xl border border-black/5 bg-[#faf9f4] p-3 sm:mb-6 sm:gap-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end'>
                             <div className='grid gap-4 sm:grid-cols-2'>
                               <label className='block'>
                                 <span className='mb-2 block text-[11px] font-bold tracking-[0.2em] text-black/35 uppercase'>
@@ -1462,7 +1500,7 @@ const UnitPageContent = ({
                               return (
                                 <div
                                   key={quiz.id}
-                                  className='rounded-2xl border border-black/5 bg-[#faf9f4] p-6'
+                                  className='min-w-0 rounded-2xl border border-black/5 bg-[#faf9f4] p-3 sm:p-6'
                                 >
                                   <div className='mb-3 flex flex-wrap items-center gap-2'>
                                     <span className='rounded-full bg-black/5 px-2.5 py-1 text-xs font-medium text-black/60'>
@@ -1504,7 +1542,7 @@ const UnitPageContent = ({
                                           1}
                                         .
                                       </span>
-                                      <div className='prose prose-sm max-w-none'>
+                                      <div className='prose prose-sm max-w-none min-w-0 [overflow-wrap:anywhere]'>
                                         <Markdown
                                           remarkPlugins={[remarkMath]}
                                           rehypePlugins={[rehypeKatex]}
@@ -1545,7 +1583,7 @@ const UnitPageContent = ({
                                               </span>
                                               <div
                                                 className={cx(
-                                                  'text-sm',
+                                                  'min-w-0 text-sm [overflow-wrap:anywhere]',
                                                   isCorrect
                                                     ? 'font-medium text-green-800'
                                                     : 'text-[#1a1a1a]',
@@ -1583,7 +1621,7 @@ const UnitPageContent = ({
                             })}
                           </div>
                           {quizzes.length > QUIZZES_PER_PAGE && (
-                            <div className='mt-6 flex items-center justify-center gap-2'>
+                            <div className='mt-6 flex flex-wrap items-center justify-center gap-1 sm:gap-2'>
                               <button
                                 onClick={() =>
                                   setQuizPage((p) => Math.max(1, p - 1))
@@ -1593,7 +1631,7 @@ const UnitPageContent = ({
                               >
                                 Previous
                               </button>
-                              <span className='px-3 text-sm text-black/60'>
+                              <span className='px-1 text-xs text-black/60 sm:px-3 sm:text-sm'>
                                 Page {quizPage} of{' '}
                                 {Math.ceil(quizzes.length / QUIZZES_PER_PAGE)}
                               </span>
@@ -1639,11 +1677,11 @@ const UnitPageContent = ({
                     </div>
                   ) : null}
                 </div>
-                <div className='mt-4 flex flex-col gap-3 sm:flex-row sm:items-center'>
+                <div className='mt-5 grid grid-cols-2 gap-2 pb-2 sm:flex sm:items-center'>
                   {previousUnit ? (
                     <Link
                       to={`/courses/${course?.course.id}/units/${previousUnit.id}`}
-                      className='inline-flex items-center justify-center gap-2 rounded-2xl border border-black/10 px-4 py-3 text-sm font-medium text-black/60 transition-all hover:bg-black/5'
+                      className='inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-black/10 px-2 py-3 text-sm font-medium text-black/60 transition-all hover:bg-black/5'
                     >
                       <ChevronLeft size={16} />
                       Previous
@@ -1652,7 +1690,7 @@ const UnitPageContent = ({
                   {nextUnit ? (
                     <Link
                       to={`/courses/${course?.course.id}/units/${nextUnit.id}`}
-                      className='inline-flex items-center justify-center gap-2 rounded-2xl bg-[#5A5A40] px-4 py-3 text-sm font-bold text-white transition-all hover:bg-[#4a4a35]'
+                      className='inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[#5A5A40] px-2 py-3 text-sm font-bold text-white transition-all hover:bg-[#4a4a35]'
                     >
                       Next Unit
                       <ChevronRight size={16} />
@@ -1694,13 +1732,13 @@ const UnitPageContent = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowSidebarDrawer(false)}
-              className='fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden'
+              className='fixed inset-0 z-[55] bg-black/40 backdrop-blur-sm lg:hidden'
             />
             <motion.aside
               initial={{ x: -320 }}
               animate={{ x: 0 }}
               exit={{ x: -320 }}
-              className='fixed inset-y-0 left-0 z-50 w-[min(22rem,88vw)] border-r border-black/5 bg-[#faf9f4] shadow-2xl lg:hidden'
+              className='fixed inset-y-0 left-0 z-[60] w-[min(22rem,88vw)] border-r border-black/5 bg-[#faf9f4] shadow-2xl lg:hidden'
             >
               {renderUnitSidebar(true)}
             </motion.aside>
@@ -1769,7 +1807,7 @@ const UnitPageContent = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className='w-full max-w-md rounded-[32px] bg-white p-8 shadow-2xl'
+              className='max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-[32px] sm:p-8'
             >
               <div className='mb-6 flex items-center justify-between'>
                 <div>
@@ -1862,7 +1900,7 @@ const UnitPageContent = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className='w-full max-w-md rounded-[32px] bg-white p-8 shadow-2xl'
+              className='max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-[32px] sm:p-8'
             >
               <div className='mb-6'>
                 <h2 className='font-serif text-2xl text-[#1a1a1a]'>
@@ -2188,7 +2226,7 @@ const UnitPageContent = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className='w-full max-w-2xl rounded-[32px] bg-white p-8 shadow-2xl'
+              className='max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-[32px] sm:p-8'
             >
               <div className='mb-8 flex items-center justify-between'>
                 <div className='flex items-center gap-3'>
@@ -2232,7 +2270,7 @@ const UnitPageContent = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className='w-full max-w-md rounded-[32px] bg-white p-8 shadow-2xl'
+              className='max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-[32px] sm:p-8'
             >
               <div className='mb-6 flex items-center justify-between'>
                 <div>
@@ -2317,7 +2355,7 @@ const UnitPageContent = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className='w-full max-w-md rounded-[32px] bg-white p-8 shadow-2xl'
+              className='max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-[32px] sm:p-8'
             >
               <div className='mb-6 flex items-center justify-between'>
                 <div>
@@ -2402,7 +2440,7 @@ const UnitPageContent = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className='w-full max-w-md rounded-[32px] bg-white p-8 shadow-2xl'
+              className='max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-[32px] sm:p-8'
             >
               <div className='mb-6'>
                 <div className='mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100'>
