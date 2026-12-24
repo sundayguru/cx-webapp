@@ -11,7 +11,7 @@ Sign in as an admin and open **Create → Import JSON**. Copy the example on the
 - Use `course.schoolName` for the school, and either `course.authorName` for one author or `course.authorNames` for a list. The importer reuses matching names or creates missing records and stores their IDs internally. Omit these optional fields if they do not apply.
 - A unit can include optional `audioScript` narration text for later audio or video production. Use `\n\n` for paragraph breaks inside JSON strings. Import saves the script but does not generate media.
 - Each unit has a `questions` array (use `[]` for no questions). Choose `choice` with an `options` array and the correct option's text as `answer`, or `openText` with an answer and no options.
-- Imports create pending courses without an image or PDF. The entire import succeeds or fails together. Limits: 1 MiB, 50 modules, 250 units, and 1,000 questions per course.
+- Imports create pending courses without an image or PDF. The entire import succeeds or fails together. Limits: 1 MiB, 50 modules, 250 units, and 2,000 questions per course.
 
 ## Features
 

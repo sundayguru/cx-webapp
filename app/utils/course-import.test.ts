@@ -144,37 +144,45 @@ describe('course JSON import', () => {
     ...COURSE_IMPORT_EXAMPLE,
     modules: Array.from(
       { length: Math.ceil(unitCount / 10) },
-      (_, moduleIndex) => ({
+      (_module, moduleIndex) => ({
         title: `Module ${moduleIndex + 1}`,
         units: Array.from(
           { length: Math.min(10, unitCount - moduleIndex * 10) },
-          (_, unitIndex) => ({
+          (_unit, unitIndex) => ({
             title: `Unit ${unitIndex + 1}`,
-            questions: Array.from({ length: 40 }, (_, questionIndex) => ({
-              question: `Practice question ${questionIndex + 1}`,
-              questionType: 'openText',
-              answer: 'Practice answer',
-            })),
+            questions: Array.from(
+              { length: 40 },
+              (_question, questionIndex) => ({
+                question: `Practice question ${questionIndex + 1}`,
+                questionType: 'openText',
+                answer: 'Practice answer',
+              }),
+            ),
           }),
         ),
       }),
     ),
   });
 
-  it.each([28, 37, 40])('imports all questions in %i units', (unitCount) => {
-    const units = parse(largeCourse(unitCount)).modules.flatMap(
-      ({ units }) => units,
-    );
-    expect(units).toHaveLength(unitCount);
-    expect(units.every(({ questions }) => questions.length === 40)).toBe(true);
-    expect(units.flatMap(({ questions }) => questions)).toHaveLength(
-      unitCount * 40,
-    );
-  });
+  it.each([28, 37, 40, 41, 50])(
+    'imports all questions in %i units',
+    (unitCount) => {
+      const units = parse(largeCourse(unitCount)).modules.flatMap(
+        ({ units: moduleUnits }) => moduleUnits,
+      );
+      expect(units).toHaveLength(unitCount);
+      expect(units.every(({ questions }) => questions.length === 40)).toBe(
+        true,
+      );
+      expect(units.flatMap(({ questions }) => questions)).toHaveLength(
+        unitCount * 40,
+      );
+    },
+  );
 
   it('rejects one question above the course-wide limit across modules', () => {
-    const payload = largeCourse(40);
-    payload.modules[3].units[9].questions.push({
+    const payload = largeCourse(50);
+    payload.modules[4].units[9].questions.push({
       question: 'One extra question',
       questionType: 'openText',
       answer: 'Practice answer',
