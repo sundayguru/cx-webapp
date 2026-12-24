@@ -26,7 +26,7 @@ describe('Course JSON import', () => {
     });
     screen.getByText('authorName', { selector: 'code' });
     screen.getByText('audioScript', { selector: 'code' });
-    screen.getByText(/1 MiB and 1,600 quiz questions per course/);
+    screen.getByText(/1 MiB and 2,000 quiz questions per course/);
     expect(JSON.parse(example).modules[0].units[0].audioScript).toContain(
       'That is output.',
     );
