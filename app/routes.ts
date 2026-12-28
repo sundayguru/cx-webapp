@@ -8,7 +8,7 @@ import {
 export default [
   index('routes/home.tsx'),
   route('catalog', 'routes/catalog.tsx'),
-  route('catalog/:code', 'routes/catalog.$code.tsx'),
+  route('catalog/:schoolSlug?/:code', 'routes/catalog.$code.tsx'),
   route('robots.txt', 'routes/discovery-robots.ts'),
   route('sitemap.xml', 'routes/discovery-sitemap.ts'),
 

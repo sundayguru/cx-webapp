@@ -1,7 +1,7 @@
 import type { Route } from './+types/discovery-sitemap';
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '~/db/connection';
-import { courses } from '~/db/schemas';
+import { courses, schools } from '~/db/schemas';
 import {
   escapeXml,
   isDiscoveryHost,
@@ -17,15 +17,18 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     });
   }
   const published = await getDb()
-    .select({ code: courses.code })
+    .select({ code: courses.code, schoolSlug: schools.slug })
     .from(courses)
+    .leftJoin(schools, eq(courses.schoolId, schools.id))
     .where(eq(courses.status, 'published'))
-    .orderBy(asc(courses.code))
+    .orderBy(asc(courses.code), asc(courses.id))
     .limit(49998);
   const paths = [
     '/',
     '/catalog',
-    ...published.map(({ code }) => publicCoursePath(code)),
+    ...published.map(({ code, schoolSlug }) =>
+      publicCoursePath(code, schoolSlug),
+    ),
   ];
   const xml = paths
     .map(

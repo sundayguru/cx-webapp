@@ -163,6 +163,47 @@ describe('admin JSON import through the create route and real D1', () => {
     ).toEqual(before);
   });
 
+  it('imports duplicate codes across schools, rejects same-school case/space variants, including with no school', async () => {
+    const first = fixture('SCHOOL101', 1);
+    first.course.schoolName = 'NOUN identity fixture';
+    const second = fixture(' school 101 ', 1);
+    second.course.schoolName = 'EBSU identity fixture';
+    expect((await submit(JSON.stringify(first))).data).toHaveProperty(
+      'courseId',
+    );
+    expect((await submit(JSON.stringify(second))).data).toHaveProperty(
+      'courseId',
+    );
+    const before = await Promise.all(
+      ['courses', 'modules', 'units', 'quizzes', 'schools', 'authors'].map(
+        count,
+      ),
+    );
+    const repeated = fixture('SCHOOL101', 1);
+    repeated.course.schoolName = 'ebsu IDENTITY fixture';
+    expect((await submit(JSON.stringify(repeated))).init?.status).toBe(409);
+    expect(
+      await Promise.all(
+        ['courses', 'modules', 'units', 'quizzes', 'schools', 'authors'].map(
+          count,
+        ),
+      ),
+    ).toEqual(before);
+    const unassigned = {
+      ...second,
+      course: { ...second.course, schoolName: undefined },
+    };
+    expect((await submit(JSON.stringify(unassigned))).data).toHaveProperty(
+      'courseId',
+    );
+    expect((await submit(JSON.stringify(unassigned))).init?.status).toBe(409);
+    expect(
+      await runtime.DB.prepare(
+        "SELECT count(*) AS n FROM courses WHERE code='SCHOOL101'",
+      ).first(),
+    ).toEqual({ n: 3 });
+  });
+
   it('requires administrator permission in both the loader and the create action', async () => {
     const payload = JSON.stringify(fixture('UNAUTHORIZED', 41));
     const before = await count('courses');

@@ -16,6 +16,11 @@ import {
   setCourseAuthors,
   updateCourse,
 } from '~/db/courses';
+import {
+  COURSE_CODE_CONFLICT,
+  isCourseCodeConflict,
+  parseCourseCode,
+} from '~/utils/course-code';
 import { parseSchoolLevel } from '~/utils/school-level';
 import { getUserFromRequest } from '~/utils/session.server';
 import { generateContentKey, uploadToR2 } from '~/utils/r2.server';
@@ -79,8 +84,10 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
 
     const courseData = JSON.parse(courseDataStr as string) as CourseFormData;
     let schoolLevel: ReturnType<typeof parseSchoolLevel>;
+    let code: string;
     try {
       schoolLevel = parseSchoolLevel(courseData.schoolLevel);
+      code = parseCourseCode(courseData.code);
     } catch (error) {
       return data({ error: (error as Error).message }, { status: 400 });
     }
@@ -105,14 +112,6 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       return data({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const courseWithSameCode = await getCourseByCode(courseData.code);
-    if (courseWithSameCode && courseWithSameCode.id !== courseId) {
-      return data(
-        { error: 'A course with this code already exists' },
-        { status: 400 },
-      );
-    }
-
     let finalSchoolId = courseData.schoolId || null;
     if (courseData.isNewSchool && finalSchoolId) {
       const newSchool = await createSchool(finalSchoolId, user.id);
@@ -120,6 +119,11 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
         return data({ error: 'Failed to create new school' }, { status: 500 });
       }
       finalSchoolId = newSchool.id;
+    }
+
+    const courseWithSameCode = await getCourseByCode(code, finalSchoolId);
+    if (courseWithSameCode && courseWithSameCode.id !== courseId) {
+      return data({ error: COURSE_CODE_CONFLICT }, { status: 409 });
     }
 
     const resolvedAuthors: CourseFormAuthor[] = [];
@@ -161,7 +165,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
 
     const updatedPayload: Parameters<typeof updateCourse>[1] = {
       title: courseData.title,
-      code: courseData.code,
+      code,
       description: courseData.description,
       schoolId: finalSchoolId,
       authorId: primaryAuthorId,
@@ -215,6 +219,9 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
 
     return data({ courseId });
   } catch (error: unknown) {
+    if (isCourseCodeConflict(error)) {
+      return data({ error: COURSE_CODE_CONFLICT }, { status: 409 });
+    }
     const message =
       error instanceof Error ? error.message : 'Unknown update error';
     return data(

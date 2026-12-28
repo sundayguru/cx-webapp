@@ -1,3 +1,4 @@
+import { parseCourseCode } from './course-code';
 import { MAX_SCHOOL_LEVEL_LENGTH } from './school-level';
 
 export const MAX_COURSE_IMPORT_BYTES = 1024 * 1024;
@@ -217,13 +218,22 @@ export const parseCourseImport = (raw: string): CourseImport => {
   if (course.authorName !== undefined && course.authorNames !== undefined) {
     fail('course', 'use either authorName or authorNames, not both.');
   }
+  let code: string;
+  try {
+    code = parseCourseCode(stringAt(course.code, 'course.code', 50));
+  } catch (error) {
+    return fail(
+      'course.code',
+      error instanceof Error ? error.message : 'invalid course code.',
+    );
+  }
   let unitCount = 0;
   let questionCount = 0;
 
   return {
     course: {
       title: stringAt(course.title, 'course.title', 255),
-      code: stringAt(course.code, 'course.code', 50),
+      code,
       description: stringAt(course.description, 'course.description'),
       level: optionalText(course.level, 'course.level', 50),
       schoolLevel: optionalText(
