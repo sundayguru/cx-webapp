@@ -1,5 +1,10 @@
 import type { Route } from './+types/create';
 import { data, useFetcher, useLoaderData } from 'react-router';
+import {
+  COURSE_CODE_CONFLICT,
+  isCourseCodeConflict,
+  parseCourseCode,
+} from '~/utils/course-code';
 import { parseSchoolLevel } from '~/utils/school-level';
 import { getUserFromRequest } from '~/utils/session.server';
 import { createCourse, getCourseByCode, setCourseAuthors } from '~/db/courses';
@@ -68,19 +73,8 @@ export const action = async ({ request }: Route.ActionArgs) => {
         if (error instanceof CourseImportError) {
           return data({ error: error.message }, { status: error.status });
         }
-        // The database constraint also covers two concurrent imports of the same code.
-        const cause = error instanceof Error ? error.cause : undefined;
-        if (
-          [error, cause].some(
-            (value) =>
-              value instanceof Error &&
-              value.message.includes('UNIQUE constraint failed: courses.code'),
-          )
-        ) {
-          return data(
-            { error: 'A course with this code already exists.' },
-            { status: 409 },
-          );
+        if (isCourseCodeConflict(error)) {
+          return data({ error: COURSE_CODE_CONFLICT }, { status: 409 });
         }
         console.error('Course JSON import failed:', error);
         return data(
@@ -97,8 +91,10 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
     const courseData = JSON.parse(courseDataStr as string) as CourseFormData;
     let schoolLevel: ReturnType<typeof parseSchoolLevel>;
+    let code: string;
     try {
       schoolLevel = parseSchoolLevel(courseData.schoolLevel);
+      code = parseCourseCode(courseData.code);
     } catch (error) {
       return data({ error: (error as Error).message }, { status: 400 });
     }
@@ -119,15 +115,6 @@ export const action = async ({ request }: Route.ActionArgs) => {
       return data({ error: 'A valid PDF file is required' }, { status: 400 });
     }
 
-    // Check if course code already exists
-    const existingCourse = await getCourseByCode(courseData.code);
-    if (existingCourse) {
-      return data(
-        { error: 'A course with this code already exists' },
-        { status: 400 },
-      );
-    }
-
     // Handle school creation if needed
     let finalSchoolId = courseData.schoolId;
     if (courseData.isNewSchool) {
@@ -136,6 +123,10 @@ export const action = async ({ request }: Route.ActionArgs) => {
         return data({ error: 'Failed to create new school' }, { status: 500 });
       }
       finalSchoolId = newSchool.id;
+    }
+
+    if (await getCourseByCode(code, finalSchoolId)) {
+      return data({ error: COURSE_CODE_CONFLICT }, { status: 409 });
     }
 
     const resolvedAuthors: CourseFormAuthor[] = [];
@@ -190,7 +181,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
     const course = await createCourse({
       title: courseData.title,
-      code: courseData.code,
+      code,
       description: courseData.description,
       schoolId: finalSchoolId,
       authorId: primaryAuthorId,
@@ -222,6 +213,9 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
     return data({ courseId: course.id });
   } catch (dbError: unknown) {
+    if (isCourseCodeConflict(dbError)) {
+      return data({ error: COURSE_CODE_CONFLICT }, { status: 409 });
+    }
     console.error('Fatal error in course creation action:', dbError);
     const message =
       dbError instanceof Error ? dbError.message : 'Unknown database error';

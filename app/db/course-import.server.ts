@@ -1,6 +1,12 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, sql } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 import { CourseImportError, type CourseImport } from '~/utils/course-import';
+import {
+  COURSE_CODE_CONFLICT,
+  isCourseCodeConflict,
+  parseCourseCode,
+} from '~/utils/course-code';
+import { normalizedCodeMatches, schoolScopeMatches } from './course-identity';
 import { getDb } from './connection';
 import {
   authors,
@@ -65,6 +71,7 @@ export const importCourse = async (
   db = getDb(),
 ): Promise<string> => {
   const { authorName, authorNames, schoolName, ...details } = payload.course;
+  const code = parseCourseCode(details.code);
   const seenNames = new Set<string>();
   const names = (authorNames ?? (authorName ? [authorName] : [])).filter(
     (name) => {
@@ -81,10 +88,17 @@ export const importCourse = async (
   const existing = await db
     .select({ id: courses.id })
     .from(courses)
-    .where(eq(courses.code, details.code))
+    .where(
+      and(
+        normalizedCodeMatches(code),
+        schoolName
+          ? sql`${courses.schoolId} = ${namedId(schools, schoolName)}`
+          : schoolScopeMatches(null),
+      ),
+    )
     .limit(1);
   if (existing.length) {
-    throw new CourseImportError('A course with this code already exists.', 409);
+    throw new CourseImportError(COURSE_CODE_CONFLICT, 409);
   }
 
   const courseId = uuid();
@@ -118,6 +132,7 @@ export const importCourse = async (
 
   const courseInsert = db.insert(courses).values({
     ...details,
+    code,
     id: courseId,
     schoolId: schoolName ? namedId(schools, schoolName) : undefined,
     authorId: names[0] ? namedId(authors, names[0]) : undefined,
@@ -129,20 +144,28 @@ export const importCourse = async (
     ...names.map((name) => ensureNamedRecord(db, authors, name, userId)),
   ];
   const first = referenceWrites.at(0);
-  await db.batch([
-    first ?? courseInsert,
-    ...referenceWrites.slice(1),
-    ...(first ? [courseInsert] : []),
-    ...chunks(names).map((group) =>
-      db
-        .insert(courseAuthors)
-        .values(
-          group.map((name) => ({ courseId, authorId: namedId(authors, name) })),
+  try {
+    await db.batch([
+      first ?? courseInsert,
+      ...referenceWrites.slice(1),
+      ...(first ? [courseInsert] : []),
+      ...chunks(names).map((group) =>
+        db.insert(courseAuthors).values(
+          group.map((name) => ({
+            courseId,
+            authorId: namedId(authors, name),
+          })),
         ),
-    ),
-    ...chunks(moduleRows).map((rows) => db.insert(modules).values(rows)),
-    ...chunks(unitRows).map((rows) => db.insert(units).values(rows)),
-    ...chunks(quizRows).map((rows) => db.insert(quizzes).values(rows)),
-  ]);
+      ),
+      ...chunks(moduleRows).map((rows) => db.insert(modules).values(rows)),
+      ...chunks(unitRows).map((rows) => db.insert(units).values(rows)),
+      ...chunks(quizRows).map((rows) => db.insert(quizzes).values(rows)),
+    ]);
+  } catch (error) {
+    if (isCourseCodeConflict(error)) {
+      throw new CourseImportError(COURSE_CODE_CONFLICT, 409);
+    }
+    throw error;
+  }
   return courseId;
 };

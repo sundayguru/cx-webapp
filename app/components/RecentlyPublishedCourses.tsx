@@ -2,7 +2,12 @@ import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router';
 
 type RecentlyPublishedCoursesProps = {
-  courses: ReadonlyArray<{ code: string; title: string; href: string }>;
+  courses: ReadonlyArray<{
+    code: string;
+    title: string;
+    href: string;
+    schoolName?: string | null;
+  }>;
 };
 
 export const RecentlyPublishedCourses = ({
@@ -20,8 +25,8 @@ export const RecentlyPublishedCourses = ({
         Recently published
       </h2>
       <ul className='grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5'>
-        {courses.map(({ code, title, href }) => (
-          <li key={code} className='min-w-0'>
+        {courses.map(({ code, title, href, schoolName }) => (
+          <li key={href} className='min-w-0'>
             <Link
               to={href}
               className='group flex h-full items-start justify-between gap-2 rounded-xl border border-[#17322b]/15 bg-white p-3 hover:border-[#55876d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3a7053]'
@@ -30,6 +35,9 @@ export const RecentlyPublishedCourses = ({
                 <span className='font-mono text-xs font-semibold text-[#486153]'>
                   {code}
                 </span>
+                {schoolName && (
+                  <span className='text-xs text-[#486153]'>{schoolName}</span>
+                )}
                 <span className='text-sm leading-snug font-semibold group-hover:underline'>
                   {title}
                 </span>

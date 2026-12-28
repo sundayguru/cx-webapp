@@ -43,6 +43,13 @@
       "when": 1797609221260,
       "tag": "0005_course_publication_time",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798469889016,
+      "tag": "0006_school_scoped_course_code",
+      "breakpoints": true
     }
   ]
 }

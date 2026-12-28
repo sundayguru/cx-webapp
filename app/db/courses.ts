@@ -12,6 +12,12 @@ import {
   type InsertCourse,
 } from './schemas';
 import { v4 as uuidv4 } from 'uuid';
+import {
+  CourseCodeConflictError,
+  isCourseCodeConflict,
+  parseCourseCode,
+} from '~/utils/course-code';
+import { normalizedCodeMatches, schoolScopeMatches } from './course-identity';
 import { logError } from '~/utils/logger';
 import type { CourseContributor } from '~/types/course';
 
@@ -101,12 +107,16 @@ export const createCourse = async (
     const db = getDb();
     const courseWithId = {
       ...courseData,
+      code: parseCourseCode(courseData.code),
       id: uuidv4(),
     };
 
     await db.insert(courses).values(courseWithId);
     return courseWithId;
   } catch (e) {
+    if (isCourseCodeConflict(e)) {
+      throw new CourseCodeConflictError();
+    }
     logError(e, 'Error creating course');
     return null;
   }
@@ -232,18 +242,17 @@ export const getCourseById = async (id: string) => {
   }
 };
 
-export const getCourseByCode = async (code: string) => {
-  try {
-    const db = getDb();
-    const [course] = await db
-      .select()
-      .from(courses)
-      .where(eq(courses.code, code));
-    return course;
-  } catch (e) {
-    logError(e, 'Error getting course by code');
-    return null;
-  }
+export const getCourseByCode = async (
+  code: string,
+  schoolId: string | null,
+  db = getDb(),
+) => {
+  const [course] = await db
+    .select()
+    .from(courses)
+    .where(and(normalizedCodeMatches(code), schoolScopeMatches(schoolId)))
+    .limit(1);
+  return course ?? null;
 };
 
 type CourseFilters = {
@@ -585,10 +594,19 @@ export const updateCourse = async (id: string, data: Partial<InsertCourse>) => {
     const db = getDb();
     await db
       .update(courses)
-      .set({ ...data, updatedAt: new Date().toISOString() })
+      .set({
+        ...data,
+        ...(data.code === undefined
+          ? {}
+          : { code: parseCourseCode(data.code) }),
+        updatedAt: new Date().toISOString(),
+      })
       .where(eq(courses.id, id));
     return getCourseById(id);
   } catch (e) {
+    if (isCourseCodeConflict(e)) {
+      throw new CourseCodeConflictError();
+    }
     logError(e, 'Error updating course');
     return null;
   }

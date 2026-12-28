@@ -16,7 +16,11 @@ import { useUser } from '~/utils/useUser';
 export const loader = async ({ request, params }: Route.LoaderArgs) => {
   const code = params.code;
   const course =
-    code && code.length <= 50 ? await getPublicCourseSummary(code) : null;
+    code &&
+    code.length <= 50 &&
+    (!params.schoolSlug || params.schoolSlug.length <= 255)
+      ? await getPublicCourseSummary(code, params.schoolSlug)
+      : null;
   if (!course) {
     throw data(null, { status: 404 });
   }
@@ -39,11 +43,11 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
   const { course, indexable } = loaderData;
 
   return discoveryMeta({
-    title: `${course.code}: ${plainSummary(course.title, 64)} | CourseXQuiz`,
+    title: `${course.code}: ${plainSummary(course.title, 64)}${course.schoolName ? ` (${plainSummary(course.schoolName, 70)})` : ''} | CourseXQuiz`,
     description:
       plainCourseDescription(course.description, 160) ||
       `Preview ${course.code} on CourseXQuiz and sign in to study.`,
-    path: publicCoursePath(course.code),
+    path: publicCoursePath(course.code, course.schoolSlug),
     indexable,
   });
 };
@@ -83,6 +87,11 @@ export default function CoursePreview({ loaderData }: Route.ComponentProps) {
                   </span>
                 ))}
             </div>
+            {course.schoolName && (
+              <p className='mt-3 text-sm font-semibold text-[#416551]'>
+                {course.schoolName}
+              </p>
+            )}
             <h1 className='mt-4 font-serif text-4xl leading-tight tracking-tight text-balance [overflow-wrap:anywhere] sm:text-5xl lg:text-6xl'>
               {course.title}
             </h1>

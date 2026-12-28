@@ -16,7 +16,7 @@ import { RecentlyPublishedCourses } from '~/components/RecentlyPublishedCourses'
 
 const title = 'Course Catalogue: Study Guides & Practice Quizzes | CourseXQuiz';
 const description =
-  'Browse available university study guides and practice quizzes. Find courses by title or code, filter by subject and level, and preview before signing up.';
+  'Browse available university study guides and practice quizzes. Find courses by title or code, filter by school, subject and level, and preview before signing up.';
 
 const normalise = (value: string) =>
   value.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -38,6 +38,20 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const categories = optionsFor(
     publishedCourses.map(({ category }) => category),
   );
+  const schoolOptions = new Map<string, string>();
+  for (const { schoolSlug, schoolName } of publishedCourses) {
+    if (schoolSlug && schoolName) {
+      schoolOptions.set(schoolSlug, schoolName);
+    }
+  }
+  const schools = Array.from(schoolOptions, ([slug, name]) => ({
+    slug,
+    name,
+  })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  const schoolParam = searchParams.get('school') ?? '';
+  const school = schools.some(({ slug }) => slug === schoolParam)
+    ? schoolParam
+    : '';
   const levels = optionsFor(
     publishedCourses.map(({ schoolLevel }) => schoolLevel),
   );
@@ -49,6 +63,9 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const search = normalise(query);
 
   const courses = publishedCourses.filter((course) => {
+    if (school && course.schoolSlug !== school) {
+      return false;
+    }
     if (category && course.category !== category) {
       return false;
     }
@@ -59,7 +76,13 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       return true;
     }
     const searchable = normalise(
-      [course.code, course.title, course.category, course.description]
+      [
+        course.code,
+        course.title,
+        course.schoolName,
+        course.category,
+        course.description,
+      ]
         .filter(Boolean)
         .join(' '),
     );
@@ -71,23 +94,27 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   });
 
   const recent =
-    query || category || level ? [] : await getRecentlyPublishedCourses();
+    query || category || level || school
+      ? []
+      : await getRecentlyPublishedCourses();
 
   return {
     recent: recent.map((course) => ({
       code: course.code,
       title: course.title,
-      href: publicCoursePath(course.code),
+      schoolName: course.schoolName,
+      href: publicCoursePath(course.code, course.schoolSlug),
     })),
     indexable: isDiscoveryHost(request.url),
-    hasFilterParams: ['q', 'category', 'level'].some((key) =>
+    hasFilterParams: ['q', 'category', 'level', 'school'].some((key) =>
       searchParams.has(key),
     ),
     total: publishedCourses.length,
     courses,
     categories,
     levels,
-    filters: { query, category, level },
+    schools,
+    filters: { query, category, level, school },
   };
 };
 
@@ -119,9 +146,10 @@ const fieldStyle =
   'h-12 w-full min-w-0 rounded-xl border border-[#17322b]/20 bg-white px-3 text-sm text-[#17322b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3a7053]';
 
 export default function Catalog({ loaderData }: Route.ComponentProps) {
-  const { total, courses, categories, levels, filters, recent } = loaderData;
+  const { total, courses, categories, levels, schools, filters, recent } =
+    loaderData;
   const isFiltered = Boolean(
-    filters.query || filters.category || filters.level,
+    filters.query || filters.category || filters.level || filters.school,
   );
 
   return (
@@ -169,9 +197,9 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
               method='get'
               role='search'
               aria-label='Find published courses'
-              className='grid items-end gap-3 rounded-[1.25rem] border border-[#17322b]/15 bg-[#fffdf7] p-4 shadow-sm sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(12rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_auto]'
+              className='grid items-end gap-3 rounded-[1.25rem] border border-[#17322b]/15 bg-[#fffdf7] p-4 shadow-sm sm:grid-cols-2 sm:p-5 xl:grid-cols-[minmax(12rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_auto]'
             >
-              <label className='grid min-w-0 gap-1.5 text-sm font-semibold sm:col-span-2 lg:col-span-1'>
+              <label className='grid min-w-0 gap-1.5 text-sm font-semibold sm:col-span-2 xl:col-span-1'>
                 Search courses
                 <span className='relative'>
                   <Search
@@ -215,9 +243,24 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
                   ))}
                 </select>
               </label>
+              <label className='grid min-w-0 gap-1.5 text-sm font-semibold'>
+                School
+                <select
+                  name='school'
+                  defaultValue={filters.school}
+                  className={`${fieldStyle} font-normal`}
+                >
+                  <option value=''>All schools</option>
+                  {schools.map(({ slug, name }) => (
+                    <option key={slug} value={slug}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type='submit'
-                className={`h-12 rounded-xl bg-[#17322b] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#315847] sm:col-span-2 lg:col-span-1 ${focusStyle}`}
+                className={`h-12 rounded-xl bg-[#17322b] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#315847] sm:col-span-2 xl:col-span-1 ${focusStyle}`}
               >
                 Find courses
               </button>
@@ -262,9 +305,9 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
           {courses.length ? (
             <ul className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
               {courses.map((course) => (
-                <li key={course.code} className='min-w-0'>
+                <li key={course.id} className='min-w-0'>
                   <Link
-                    to={publicCoursePath(course.code)}
+                    to={publicCoursePath(course.code, course.schoolSlug)}
                     className={`group flex h-full flex-col overflow-hidden rounded-[1.25rem] border border-[#17322b]/15 bg-[#fffdf7] p-5 text-[#17322b] transition-colors hover:border-[#55876d] hover:bg-white sm:p-6 ${focusStyle}`}
                   >
                     <div className='flex flex-wrap items-center gap-2'>
@@ -277,6 +320,11 @@ export default function Catalog({ loaderData }: Route.ComponentProps) {
                         </span>
                       )}
                     </div>
+                    {course.schoolName && (
+                      <p className='mt-3 text-xs font-semibold text-[#416551]'>
+                        {course.schoolName}
+                      </p>
+                    )}
                     <h3 className='mt-4 font-serif text-[1.55rem] leading-tight font-semibold [overflow-wrap:anywhere]'>
                       {course.title}
                     </h3>
