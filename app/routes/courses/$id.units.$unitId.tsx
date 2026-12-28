@@ -17,6 +17,7 @@ import type { User } from '~/types';
 import { useToast } from '~/utils/useToast';
 import { QuizResultsView } from '~/components/quiz/QuizResultsView';
 import { QuizTakerView } from '~/components/quiz/QuizTakerView';
+import { QuizSetup } from '~/components/quiz/QuizSetup';
 import { ChatWindow } from '~/components/ChatWindow';
 import { ConfirmModal } from '~/components/ConfirmModal';
 import { CoursePdfModal } from '~/components/CoursePdfModal';
@@ -56,6 +57,7 @@ import {
   getQuizDisplayAnswer,
   getQuizSessionQuizzes,
   isQuizAnswerCorrect,
+  type QuizChoiceLimit,
   type QuizPerformanceStat,
   type QuizSessionAnswer,
 } from '~/utils/quiz-session';
@@ -240,6 +242,8 @@ const UnitPageContent = ({
   const [showQuizTaker, setShowQuizTaker] = useState(false);
   const [quizMode, setQuizMode] = useState<'learning' | 'exam'>('learning');
   const [quizTimerEnabled, setQuizTimerEnabled] = useState(false);
+  const [quizChoiceLimit, setQuizChoiceLimit] =
+    useState<QuizChoiceLimit>('all');
   const [currentQuizIndex, setCurrentQuizIndex] = useState(0);
   const [activeQuizzes, setActiveQuizzes] = useState<SelectQuiz[]>([]);
   const [userAnswers, setUserAnswers] = useState<(string | null)[]>([]);
@@ -638,10 +642,7 @@ const UnitPageContent = ({
     };
 
     if (result.error) {
-      showToast({
-        tone: 'error',
-        message: result.error,
-      });
+      showToast({ tone: 'error', message: result.error });
     }
   }, [showToast, startQuizSessionFetcher.data, startQuizSessionFetcher.state]);
 
@@ -903,6 +904,7 @@ const UnitPageContent = ({
     setCurrentQuizIndex(0);
     setUserAnswers(new Array(randomizedQuizzes.length).fill(null));
     setShowResults(false);
+    setShowQuizTaker(true);
     setQuizStartTime(Date.now());
     completedSessionSyncRef.current = null;
 
@@ -922,7 +924,6 @@ const UnitPageContent = ({
   const launchTakeQuiz = () => {
     selectUnitView('quiz');
     setShowMoreMenu(false);
-    startQuiz();
   };
 
   const handleCopyAudioScript = async () => {
@@ -1441,56 +1442,18 @@ const UnitPageContent = ({
 
                       {quizzes.length > 0 ? (
                         <div>
-                          <div className='mb-4 grid min-w-0 gap-3 rounded-2xl border border-black/5 bg-[#faf9f4] p-3 sm:mb-6 sm:gap-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end'>
-                            <div className='grid gap-4 sm:grid-cols-2'>
-                              <label className='block'>
-                                <span className='mb-2 block text-[11px] font-bold tracking-[0.2em] text-black/35 uppercase'>
-                                  Quiz Mode
-                                </span>
-                                <select
-                                  value={quizMode}
-                                  onChange={(event) =>
-                                    setQuizMode(
-                                      event.target.value as 'learning' | 'exam',
-                                    )
-                                  }
-                                  className='w-full rounded-xl border border-black/10 bg-white px-4 py-3 text-sm font-medium text-[#1a1a1a] outline-none focus:border-[#5A5A40]'
-                                >
-                                  <option value='learning'>
-                                    Learning mode
-                                  </option>
-                                  <option value='exam'>Exam mode</option>
-                                </select>
-                              </label>
-                              <label className='flex items-center gap-3 rounded-xl border border-black/10 bg-white px-4 py-3 text-sm text-[#1a1a1a]'>
-                                <input
-                                  type='checkbox'
-                                  checked={quizTimerEnabled}
-                                  onChange={(event) =>
-                                    setQuizTimerEnabled(event.target.checked)
-                                  }
-                                  className='h-4 w-4 rounded border-black/20 text-[#5A5A40] focus:ring-[#5A5A40]'
-                                />
-                                <span>
-                                  Timed questions
-                                  <span className='ml-2 text-black/45'>
-                                    30 seconds each
-                                  </span>
-                                </span>
-                              </label>
-                            </div>
-                            <button
-                              onClick={startQuiz}
-                              disabled={
-                                startQuizSessionFetcher.state !== 'idle'
-                              }
-                              className='w-full rounded-2xl bg-[#5A5A40] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#4a4a35] disabled:opacity-50 md:w-auto'
-                            >
-                              {startQuizSessionFetcher.state !== 'idle'
-                                ? 'Preparing Quiz...'
-                                : 'Take Quiz'}
-                            </button>
-                          </div>
+                          <QuizSetup
+                            mode={quizMode}
+                            choiceLimit={quizChoiceLimit}
+                            timerEnabled={quizTimerEnabled}
+                            isStarting={
+                              startQuizSessionFetcher.state !== 'idle'
+                            }
+                            onModeChange={setQuizMode}
+                            onChoiceLimitChange={setQuizChoiceLimit}
+                            onTimerChange={setQuizTimerEnabled}
+                            onStart={startQuiz}
+                          />
 
                           <div className='space-y-6'>
                             {paginatedQuizzes.map((quiz, index) => {
@@ -2476,48 +2439,48 @@ const UnitPageContent = ({
         ) : null}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {showQuizTaker && !showResults && (
-          <QuizTakerView
-            key={`${currentQuizSessionId ?? 'quiz-session'}-${currentQuizIndex}-${quizTimerEnabled ? 'timed' : 'untimed'}`}
-            quizzes={activeQuizzes}
-            mode={quizMode}
-            timerEnabled={quizTimerEnabled}
-            currentIndex={currentQuizIndex}
-            userAnswers={userAnswers}
-            onAnswer={(answer) => {
-              const newAnswers = [...userAnswers];
-              newAnswers[currentQuizIndex] = answer;
-              setUserAnswers(newAnswers);
-            }}
-            onNext={() => {
-              syncQuizSession({
-                completed: false,
-                submittedCount: currentQuizIndex + 1,
-              });
-              if (currentQuizIndex < activeQuizzes.length - 1) {
-                setCurrentQuizIndex((i) => i + 1);
-              } else {
-                completeQuizSession();
-              }
-            }}
-            onClose={closeQuizExperience}
-            onFinish={completeQuizSession}
-          />
-        )}
-      </AnimatePresence>
+      {showQuizTaker && currentQuizSessionId && !showResults && (
+        <QuizTakerView
+          key={`${quizStartTime}-${currentQuizIndex}`}
+          quizzes={activeQuizzes}
+          mode={quizMode}
+          choiceLimit={quizChoiceLimit}
+          attemptSeed={String(quizStartTime)}
+          timerEnabled={quizTimerEnabled}
+          currentIndex={currentQuizIndex}
+          userAnswers={userAnswers}
+          onAnswer={(answer) => {
+            const newAnswers = [...userAnswers];
+            newAnswers[currentQuizIndex] = answer;
+            setUserAnswers(newAnswers);
+          }}
+          onNext={() => {
+            syncQuizSession({
+              completed: false,
+              submittedCount: currentQuizIndex + 1,
+            });
+            if (currentQuizIndex < activeQuizzes.length - 1) {
+              setCurrentQuizIndex((i) => i + 1);
+            } else {
+              completeQuizSession();
+            }
+          }}
+          onClose={closeQuizExperience}
+          onFinish={completeQuizSession}
+        />
+      )}
 
-      <AnimatePresence>
-        {showQuizTaker && showResults && (
-          <QuizResultsView
-            quizzes={activeQuizzes}
-            userAnswers={userAnswers}
-            mode={quizMode}
-            onClose={closeQuizExperience}
-            onRetry={retryQuiz}
-          />
-        )}
-      </AnimatePresence>
+      {showQuizTaker && showResults && (
+        <QuizResultsView
+          quizzes={activeQuizzes}
+          userAnswers={userAnswers}
+          mode={quizMode}
+          choiceLimit={quizChoiceLimit}
+          attemptSeed={String(quizStartTime)}
+          onClose={closeQuizExperience}
+          onRetry={retryQuiz}
+        />
+      )}
     </div>
   );
 };

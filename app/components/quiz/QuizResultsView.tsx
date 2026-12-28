@@ -1,8 +1,18 @@
-import { motion } from 'motion/react';
-import { CheckCircle, RotateCcw, XCircle } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import {
+  CheckCircle,
+  Flame,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+  XCircle,
+} from 'lucide-react';
 import type { SelectQuiz } from '~/db/schemas/quizzes';
 import {
   getQuizDisplayAnswer,
+  getQuizRunStats,
+  getQuizChoiceOptions,
+  type QuizChoiceLimit,
   isQuizAnswerCorrect,
 } from '~/utils/quiz-session';
 import Markdown from 'react-markdown';
@@ -14,30 +24,23 @@ type QuizResultsViewProps = {
   quizzes: SelectQuiz[];
   userAnswers: (string | null)[];
   mode: 'learning' | 'exam';
+  choiceLimit: QuizChoiceLimit;
+  attemptSeed: string;
   onClose: () => void;
   onRetry: () => void;
-};
-
-const parseQuizOptions = (options: string | null) => {
-  if (!options) {
-    return [] as string[];
-  }
-
-  try {
-    const parsed = JSON.parse(options) as unknown;
-    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
-  } catch {
-    return [];
-  }
 };
 
 export const QuizResultsView = ({
   quizzes,
   userAnswers,
   mode,
+  choiceLimit,
+  attemptSeed,
   onClose,
   onRetry,
 }: QuizResultsViewProps) => {
+  const reducedMotion = useReducedMotion();
+  const stats = getQuizRunStats(quizzes, userAnswers, quizzes.length);
   const resultRows = quizzes.map((quiz, index) => {
     const userAnswer = userAnswers[index];
     const isCorrect = isQuizAnswerCorrect(quiz, userAnswer);
@@ -49,34 +52,82 @@ export const QuizResultsView = ({
     };
   });
 
-  const correctAnswers = resultRows.filter((result) => result.isCorrect).length;
+  const correctAnswers = stats.correctCount;
   const score =
     quizzes.length > 0 ? (correctAnswers / quizzes.length) * 100 : 0;
 
   return (
-    <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-0 backdrop-blur-sm md:p-4'>
+    <div className='fixed inset-0 z-50 flex items-center justify-center bg-[#162b22]/75 p-0 backdrop-blur-md md:p-4'>
       <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        role='dialog'
+        aria-modal='true'
+        aria-label='Quiz results'
+        initial={reducedMotion ? false : { opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 16, scale: 0.98 }}
+        transition={{ duration: reducedMotion ? 0 : 0.25 }}
         className='flex h-[100dvh] w-full max-w-4xl flex-col overflow-hidden bg-white shadow-2xl md:h-auto md:max-h-[90vh] md:rounded-[32px]'
       >
-        <div className='border-b border-black/5 bg-[#faf9f4] px-4 py-5 md:px-8 md:py-6'>
-          <p className='text-[11px] font-bold tracking-[0.24em] text-[#5A5A40] uppercase'>
-            {mode === 'learning' ? 'Learning Recap' : 'Exam Results'}
-          </p>
-          <h2 className='mt-2 font-serif text-3xl text-[#1a1a1a] md:text-4xl'>
-            {Math.round(score)}%
-          </h2>
-          <p className='mt-2 text-sm text-black/55'>
-            You answered {correctAnswers} out of {quizzes.length} questions
-            correctly.
-          </p>
-        </div>
+        <header className='shrink-0 bg-[#303f32] px-4 py-5 text-white sm:px-8 sm:py-6'>
+          <div className='flex items-center gap-4'>
+            <motion.div
+              initial={reducedMotion ? false : { scale: 0.5, rotate: -10 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{
+                type: 'spring',
+                stiffness: 200,
+                damping: 14,
+                duration: reducedMotion ? 0 : undefined,
+              }}
+              className='grid size-16 shrink-0 place-items-center rounded-3xl bg-[#e2f4be] text-[#303f32]'
+            >
+              <Trophy size={34} aria-hidden />
+            </motion.div>
+            <div>
+              <p className='text-xs font-bold tracking-widest text-[#c5dcad] uppercase'>
+                {mode === 'learning' ? 'Challenge complete' : 'Exam complete'}
+              </p>
+              <h2 className='mt-1 text-3xl font-extrabold tabular-nums'>
+                {Math.round(score)}%{' '}
+                <span className='text-lg font-medium text-[#e2f1d8]'>
+                  accuracy
+                </span>
+              </h2>
+              <p className='mt-1 text-sm text-[#e2f1d8]'>
+                {correctAnswers} of {quizzes.length} correct
+              </p>
+            </div>
+          </div>
+          {mode === 'learning' && (
+            <div className='mt-4 grid grid-cols-2 gap-3'>
+              <div className='flex items-center gap-2 rounded-2xl bg-white/10 p-3'>
+                <Sparkles size={22} aria-hidden className='text-[#e2f4be]' />
+                <div>
+                  <p className='text-xs text-[#e2f1d8]'>Session points</p>
+                  <p className='text-xl font-extrabold'>{stats.points}</p>
+                </div>
+              </div>
+              <div className='flex items-center gap-2 rounded-2xl bg-white/10 p-3'>
+                <Flame size={22} aria-hidden className='text-[#ffca80]' />
+                <div>
+                  <p className='text-xs text-[#e2f1d8]'>Best streak</p>
+                  <p className='text-xl font-extrabold'>{stats.bestStreak}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </header>
 
         <div className='flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-8 md:py-6'>
+          <h3 className='px-1 text-lg font-bold text-[#303f32]'>
+            Review your answers
+          </h3>
           {resultRows.map(({ quiz, userAnswer, isCorrect }, index) => {
-            const options = parseQuizOptions(quiz.options);
+            const options = getQuizChoiceOptions(
+              quiz,
+              mode,
+              choiceLimit,
+              attemptSeed,
+            );
 
             return (
               <article
@@ -88,7 +139,7 @@ export const QuizResultsView = ({
                     <p className='text-xs font-bold tracking-wide text-black/35 uppercase'>
                       Question {index + 1}
                     </p>
-                    <div className='mt-2 text-lg font-semibold text-[#1a1a1a]'>
+                    <div className='mt-2 min-w-0 text-lg font-semibold break-words text-[#1a1a1a] [&_.katex-display]:overflow-x-auto [&_a]:underline [&_img]:max-h-64 [&_img]:max-w-full [&_img]:object-contain'>
                       <Markdown
                         remarkPlugins={[remarkMath]}
                         rehypePlugins={[rehypeKatex]}
@@ -190,7 +241,7 @@ export const QuizResultsView = ({
             </button>
             <button
               onClick={onRetry}
-              className='inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#5A5A40] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#4a4a35] sm:w-auto'
+              className='inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#303f32] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#425741] sm:w-auto'
             >
               <RotateCcw size={16} />
               Retry Quiz

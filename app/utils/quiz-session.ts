@@ -208,14 +208,19 @@ export const normalizeQuizAnswer = (answer: string | null) => {
   return answer?.trim().toLowerCase() ?? '';
 };
 
-const parseQuizOptions = (options: string | null) => {
+export const parseQuizOptions = (options: string | null): string[] => {
   if (!options) {
     return [] as string[];
   }
 
   try {
     const parsed = JSON.parse(options) as unknown;
-    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (option): option is string =>
+            typeof option === 'string' && Boolean(option.trim()),
+        )
+      : [];
   } catch {
     return [];
   }
@@ -271,4 +276,95 @@ export const getQuizDisplayAnswer = (quiz: {
   }
 
   return quiz.answer;
+};
+
+export type QuizChoiceLimit = 'all' | 'two';
+
+type QuizChoice = {
+  id: string;
+  answer: string;
+  questionType: string;
+  options: string | null;
+};
+
+const hashChoiceSeed = (value: string): number => {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 131 + value.charCodeAt(index)) % 4294967291;
+  }
+  return hash;
+};
+
+// Keep the original question/options intact: grading and persisted answers use
+// the original option text, never the displayed A/B position. The seed belongs
+// to this attempt, so the pair stays stable through typing, timers and renders.
+export const getQuizChoiceOptions = (
+  quiz: QuizChoice,
+  mode: 'learning' | 'exam',
+  limit: QuizChoiceLimit,
+  attemptSeed: string,
+): string[] => {
+  if (quiz.questionType !== 'choice') {
+    return [];
+  }
+  const options = parseQuizOptions(quiz.options);
+  if (mode !== 'learning' || limit !== 'two' || options.length < 2) {
+    return options;
+  }
+
+  // A relative answer only makes sense next to the original option set.
+  const optionDependent =
+    /(?:all|none|both|neither)\s+(?:of\s+)?(?:the\s+)?(?:above|following|these|options)|(?:both|either|neither)\s+[a-d]\s+(?:and|or|nor)\s+[a-d]|(?:alle|keine)\s+(?:der|oben)\s+(?:genannten|Antworten)/i;
+  if (options.some((option) => optionDependent.test(option))) {
+    return options;
+  }
+  const correct = getQuizDisplayAnswer(quiz);
+  const matchingCorrect = options.filter(
+    (option) => normalizeQuizAnswer(option) === normalizeQuizAnswer(correct),
+  );
+  // Don't invent distractors or silently turn malformed questions into
+  // misleading two-choice questions.
+  if (
+    matchingCorrect.length !== 1 ||
+    !isQuizAnswerCorrect(quiz, matchingCorrect[0])
+  ) {
+    return options;
+  }
+  const incorrect = options.filter(
+    (option) => !isQuizAnswerCorrect(quiz, option),
+  );
+  if (incorrect.length === 0) {
+    return options;
+  }
+
+  const key = `${attemptSeed}:${quiz.id}`;
+  const distractor =
+    incorrect[hashChoiceSeed(`${key}:distractor`) % incorrect.length];
+  return hashChoiceSeed(`${key}:order`) % 2 === 0
+    ? [matchingCorrect[0], distractor]
+    : [distractor, matchingCorrect[0]];
+};
+
+export const getQuizRunStats = (
+  quizzes: Array<{
+    answer: string;
+    questionType: string;
+    options: string | null;
+  }>,
+  userAnswers: (string | null)[],
+  submittedCount: number,
+) => {
+  let correctCount = 0;
+  let streak = 0;
+  let bestStreak = 0;
+  quizzes.slice(0, submittedCount).forEach((quiz, index) => {
+    if (isQuizAnswerCorrect(quiz, userAnswers[index] ?? null)) {
+      correctCount += 1;
+      streak += 1;
+      bestStreak = Math.max(bestStreak, streak);
+    } else {
+      streak = 0;
+    }
+  });
+  return { correctCount, streak, bestStreak, points: correctCount * 10 };
 };
