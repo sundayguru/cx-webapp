@@ -127,11 +127,14 @@ export const QuizSetup = ({
             ))}
           </div>
           <p className='mt-2 text-xs text-[#5e655a]'>
-            Applies to multiple-choice questions only. Written responses stay
-            the same.
+            Applies to multiple-choice questions only.
           </p>
         </fieldset>
       )}
+      <p className='text-xs text-[#5e655a]'>
+        Open-text questions use a tappable word bank when possible, with the
+        option to type.
+      </p>
       <div className='flex flex-col gap-3 border-t border-[#d9ded0] pt-4 sm:flex-row sm:items-center sm:justify-between'>
         <label className='flex cursor-pointer items-center gap-2 text-sm font-medium text-[#303f32]'>
           <input
