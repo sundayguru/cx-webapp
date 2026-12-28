@@ -22,9 +22,12 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import * as analytics from '~/utils/analytics';
+import { getQuizWordBank } from '~/utils/quiz-word-bank';
+import { QuizWordBank } from './QuizWordBank';
 
 type QuizTakerViewProps = {
   quizzes: SelectQuiz[];
+  relatedQuizzes?: SelectQuiz[];
   mode: 'learning' | 'exam';
   choiceLimit: QuizChoiceLimit;
   attemptSeed: string;
@@ -41,6 +44,7 @@ const QUESTION_TIMER_SECONDS = 30;
 
 export const QuizTakerView = ({
   quizzes,
+  relatedQuizzes = quizzes,
   mode,
   choiceLimit,
   attemptSeed,
@@ -53,6 +57,7 @@ export const QuizTakerView = ({
   onClose,
 }: QuizTakerViewProps) => {
   const [checkedAnswer, setCheckedAnswer] = useState(false);
+  const [useKeyboard, setUseKeyboard] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(QUESTION_TIMER_SECONDS);
   const [showAnswerWarning, setShowAnswerWarning] = useState(false);
   const [showExitWarning, setShowExitWarning] = useState(false);
@@ -80,6 +85,14 @@ export const QuizTakerView = ({
         : [],
     [currentQuiz, mode, choiceLimit, attemptSeed],
   );
+  const wordBank = useMemo(
+    () =>
+      currentQuiz
+        ? getQuizWordBank(currentQuiz, relatedQuizzes, attemptSeed)
+        : null,
+    [currentQuiz, relatedQuizzes, attemptSeed],
+  );
+  const showWordBank = Boolean(wordBank && !useKeyboard);
   const stats = getQuizRunStats(
     quizzes,
     userAnswers,
@@ -338,7 +351,9 @@ export const QuizTakerView = ({
                   options.length === 2
                   ? 'Pick one of two'
                   : 'Multiple choice'
-                : 'Written response'}
+                : showWordBank
+                  ? 'Build the answer'
+                  : 'Written response'}
             </p>
             <div className='quiz-question-markdown text-xl leading-snug font-bold break-words text-[#243027] sm:text-2xl [&_.katex-display]:overflow-x-auto [&_a]:text-[#456a34] [&_a]:underline [&_img]:my-3 [&_img]:max-h-64 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:object-contain'>
               <Markdown
@@ -410,25 +425,51 @@ export const QuizTakerView = ({
                   );
                 })}
               </div>
+            ) : wordBank && showWordBank ? (
+              <QuizWordBank
+                bank={wordBank}
+                originalAnswer={currentQuiz.answer}
+                disabled={isRevealed || showExitWarning}
+                onAnswer={(answer) => {
+                  setShowAnswerWarning(false);
+                  onAnswer(answer);
+                }}
+                onTypeInstead={() => setUseKeyboard(true)}
+              />
             ) : (
-              <label className='mt-5 block'>
-                <span className='mb-2 block text-sm font-bold text-[#52624c]'>
-                  Your answer
-                </span>
-                <textarea
-                  value={currentAnswer}
-                  readOnly={isRevealed}
-                  disabled={showExitWarning}
-                  onChange={(event) => {
-                    if (!isRevealed) {
+              <div className='mt-5'>
+                <label className='block'>
+                  <span className='mb-2 block text-sm font-bold text-[#52624c]'>
+                    Your answer
+                  </span>
+                  <textarea
+                    value={currentAnswer}
+                    readOnly={isRevealed}
+                    disabled={showExitWarning}
+                    onChange={(event) => {
+                      if (!isRevealed) {
+                        setShowAnswerWarning(false);
+                        onAnswer(event.target.value);
+                      }
+                    }}
+                    placeholder='Type your answer…'
+                    className={`min-h-28 w-full resize-y rounded-2xl border-2 bg-white p-4 text-lg text-[#243027] shadow-sm outline-none focus:border-[#5a774a] ${isRevealed ? (isCorrect ? 'border-[#58a66a] bg-[#e7f6e5]' : 'border-[#d78c75] bg-[#fff0e9]') : 'border-[#d9ded0]'}`}
+                  />
+                </label>
+                {wordBank && !isRevealed && !showExitWarning && (
+                  <button
+                    type='button'
+                    onClick={() => {
+                      setUseKeyboard(false);
+                      onAnswer('');
                       setShowAnswerWarning(false);
-                      onAnswer(event.target.value);
-                    }
-                  }}
-                  placeholder='Type your answer…'
-                  className={`min-h-28 w-full resize-y rounded-2xl border-2 bg-white p-4 text-lg text-[#243027] shadow-sm outline-none focus:border-[#5a774a] ${isRevealed ? (isCorrect ? 'border-[#58a66a] bg-[#e7f6e5]' : 'border-[#d78c75] bg-[#fff0e9]') : 'border-[#d9ded0]'}`}
-                />
-              </label>
+                    }}
+                    className='mt-2 min-h-10 rounded-lg px-2 text-sm font-semibold text-[#46603d] underline underline-offset-2'
+                  >
+                    Use word bank (reset answer)
+                  </button>
+                )}
+              </div>
             )}
             {showAnswerWarning && !isRevealed && (
               <p

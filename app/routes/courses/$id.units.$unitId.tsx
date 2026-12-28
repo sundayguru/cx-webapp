@@ -2443,6 +2443,7 @@ const UnitPageContent = ({
         <QuizTakerView
           key={`${quizStartTime}-${currentQuizIndex}`}
           quizzes={activeQuizzes}
+          relatedQuizzes={quizzes}
           mode={quizMode}
           choiceLimit={quizChoiceLimit}
           attemptSeed={String(quizStartTime)}

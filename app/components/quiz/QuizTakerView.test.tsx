@@ -112,15 +112,107 @@ describe('quiz game UI', () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves open responses as written answers and prevents edits after feedback', () => {
+  it('lets learners assemble, remove and reselect word badges, then locks feedback', () => {
+    const phrase = {
+      ...written,
+      answer: 'Federal Republic of Germany',
+      question: 'What is the official name of Germany?',
+    };
+    render(<Session quiz={phrase} />);
+    const wordBank = within(
+      screen.getByRole('group', { name: 'Available words' }),
+    );
+    const slots = within(
+      screen.getByRole('group', { name: 'Answer word slots' }),
+    );
+    expect(wordBank.getAllByRole('button').length).toBeGreaterThan(4);
+    expect(screen.getByText('0/4')).toBeTruthy();
+    fireEvent.click(wordBank.getByRole('button', { name: 'Add Federal' }));
+    fireEvent.click(wordBank.getByRole('button', { name: 'Add Germany' }));
+    expect(screen.getByText('2/4')).toBeTruthy();
+    expect(
+      (
+        wordBank.getByRole('button', {
+          name: 'Add Germany',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    fireEvent.click(slots.getByRole('button', { name: 'Remove Germany' }));
+    expect(
+      (
+        wordBank.getByRole('button', {
+          name: 'Add Germany',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+    fireEvent.click(wordBank.getByRole('button', { name: 'Add Republic' }));
+    fireEvent.click(wordBank.getByRole('button', { name: 'Add of' }));
+    fireEvent.click(wordBank.getByRole('button', { name: 'Add Germany' }));
+    expect(screen.getByText('4/4')).toBeTruthy();
+    expect(
+      slots
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Remove Federal',
+      'Remove Republic',
+      'Remove of',
+      'Remove Germany',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
+    expect(screen.getByText('Great job! +10 points')).toBeTruthy();
+    expect(
+      slots
+        .getAllByRole('button')
+        .every((button) => (button as HTMLButtonElement).disabled),
+    ).toBe(true);
+    expect(
+      wordBank
+        .getAllByRole('button')
+        .every((button) => (button as HTMLButtonElement).disabled),
+    ).toBe(true);
+  });
+
+  it('uses the same word bank in Exam mode without revealing correctness before results', () => {
+    const onFinish = vi.fn();
+    render(<Session quiz={written} mode='exam' onFinish={onFinish} />);
+    const words = within(
+      screen.getByRole('group', { name: 'Available words' }),
+    );
+    fireEvent.click(words.getByRole('button', { name: 'Add Berlin' }));
+    expect(screen.getByRole('button', { name: 'Remove Berlin' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Berlin' }));
+    expect(screen.getByText('0/1')).toBeTruthy();
+    fireEvent.click(words.getByRole('button', { name: 'Add Berlin' }));
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports typing instead and resetting to the bank in either mode', () => {
     render(<Session quiz={written} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Type instead' }));
     const input = screen.getByRole('textbox') as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: 'Paris' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use word bank (reset answer)' }),
+    );
+    expect(screen.getByText('0/1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Type instead' }));
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Paris' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
-    expect(input.readOnly).toBe(true);
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).readOnly).toBe(
+      true,
+    );
     expect(screen.getByText('Not quite. Keep going!')).toBeTruthy();
-    expect(screen.getByText('Berlin')).toBeTruthy();
-    expect(screen.getByText('0 points')).toBeTruthy();
+  });
+
+  it('keeps formatted answers available as typed responses', () => {
+    render(<Session quiz={{ ...written, answer: '$x^2 + 1$' }} mode='exam' />);
+    expect(screen.getByRole('textbox')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Available words' })).toBeNull();
   });
 
   it('shows the mode-specific setup options', () => {
