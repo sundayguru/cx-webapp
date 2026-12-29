@@ -283,13 +283,28 @@ const UnitPageContent = ({
   const handledGenerateAudioResult = useRef<string | null>(null);
   const handledGoogleVoicesResult = useRef<string | null>(null);
   const completedSessionSyncRef = useRef<string | null>(null);
-  const currentQuizSessionId =
-    startQuizSessionFetcher.state === 'idle' &&
-    (startQuizSessionFetcher.data as { sessionId?: string } | undefined)
-      ?.sessionId
-      ? (startQuizSessionFetcher.data as { sessionId: string } | undefined)
-          ?.sessionId
-      : null;
+  const [currentQuizSessionId, setCurrentQuizSessionId] = useState<
+    string | null
+  >(null);
+  const pendingQuizStart = useRef<SelectQuiz[] | null>(null);
+  const saveResult = saveQuizSessionFetcher.data as
+    | {
+        success?: boolean;
+        error?: string;
+        completed?: boolean;
+        sessionId?: string;
+      }
+    | undefined;
+  const resultSaveState =
+    saveQuizSessionFetcher.state !== 'idle'
+      ? 'saving'
+      : saveResult?.success &&
+          saveResult.completed &&
+          saveResult.sessionId === currentQuizSessionId
+        ? 'saved'
+        : saveResult?.error
+          ? 'failed'
+          : 'saving';
 
   const isInstructor = user?.isAdmin === true;
   const hasRawText = Boolean(currentUnit.rawText?.trim());
@@ -631,20 +646,46 @@ const UnitPageContent = ({
   useEffect(() => {
     if (
       startQuizSessionFetcher.state !== 'idle' ||
+      !pendingQuizStart.current ||
       !startQuizSessionFetcher.data
     ) {
       return;
     }
-
     const result = startQuizSessionFetcher.data as {
       success?: boolean;
+      sessionId?: string;
       error?: string;
     };
-
-    if (result.error) {
-      showToast({ tone: 'error', message: result.error });
+    const randomized = pendingQuizStart.current;
+    pendingQuizStart.current = null;
+    if (
+      result.success &&
+      result.sessionId &&
+      result.sessionId !== currentQuizSessionId
+    ) {
+      // The fetcher is an external server response. Activate the new attempt
+      // only once its distinct persisted ID arrives; never reuse an old result.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCurrentQuizSessionId(result.sessionId);
+      setActiveQuizzes(randomized);
+      setCurrentQuizIndex(0);
+      setUserAnswers(new Array(randomized.length).fill(null));
+      setShowResults(false);
+      setShowQuizTaker(true);
+      setQuizStartTime(Date.now());
+      completedSessionSyncRef.current = null;
+    } else {
+      showToast({
+        tone: 'error',
+        message: result.error || 'Could not start a fresh quiz session.',
+      });
     }
-  }, [showToast, startQuizSessionFetcher.data, startQuizSessionFetcher.state]);
+  }, [
+    showToast,
+    startQuizSessionFetcher.data,
+    startQuizSessionFetcher.state,
+    currentQuizSessionId,
+  ]);
 
   useEffect(() => {
     if (
@@ -798,25 +839,24 @@ const UnitPageContent = ({
   ]);
 
   const startQuiz = () => {
-    if (quizzes.length === 0) {
+    if (
+      !quizzes.length ||
+      pendingQuizStart.current ||
+      startQuizSessionFetcher.state !== 'idle' ||
+      (showResults && resultSaveState !== 'saved')
+    ) {
       return;
     }
-
     const randomizedQuizzes = getQuizSessionQuizzes(
       quizzes,
       quizPerformanceState,
       QUIZ_SESSION_SIZE,
       QUIZ_SESSION_OPEN_TEXT_LIMIT,
     );
-
-    setActiveQuizzes(randomizedQuizzes);
-    setCurrentQuizIndex(0);
-    setUserAnswers(new Array(randomizedQuizzes.length).fill(null));
-    setShowResults(false);
-    setShowQuizTaker(true);
-    setQuizStartTime(Date.now());
-    completedSessionSyncRef.current = null;
-
+    if (!randomizedQuizzes.length) {
+      return;
+    }
+    pendingQuizStart.current = randomizedQuizzes;
     startQuizSessionFetcher.submit(
       {
         mode: quizMode,
@@ -831,6 +871,12 @@ const UnitPageContent = ({
   };
 
   const completeQuizSession = () => {
+    if (
+      showResults ||
+      completedSessionSyncRef.current === currentQuizSessionId
+    ) {
+      return;
+    }
     const quizzesToGrade = activeQuizzes.length > 0 ? activeQuizzes : quizzes;
     const answers: QuizSessionAnswer[] = quizzesToGrade.map((quiz, index) => ({
       quizId: quiz.id,
@@ -889,36 +935,8 @@ const UnitPageContent = ({
     setCurrentQuizIndex(0);
     setUserAnswers([]);
     setActiveQuizzes([]);
+    setCurrentQuizSessionId(null);
     completedSessionSyncRef.current = null;
-  };
-
-  const retryQuiz = () => {
-    const randomizedQuizzes = getQuizSessionQuizzes(
-      quizzes,
-      quizPerformanceState,
-      QUIZ_SESSION_SIZE,
-      QUIZ_SESSION_OPEN_TEXT_LIMIT,
-    );
-
-    setActiveQuizzes(randomizedQuizzes);
-    setCurrentQuizIndex(0);
-    setUserAnswers(new Array(randomizedQuizzes.length).fill(null));
-    setShowResults(false);
-    setShowQuizTaker(true);
-    setQuizStartTime(Date.now());
-    completedSessionSyncRef.current = null;
-
-    startQuizSessionFetcher.submit(
-      {
-        mode: quizMode,
-        timerEnabled: String(quizTimerEnabled),
-        totalQuestions: String(randomizedQuizzes.length),
-      },
-      {
-        method: 'post',
-        action: `/api/courses/${course?.course.id}/units/${currentUnit.id}/start-quiz-session`,
-      },
-    );
   };
 
   const launchTakeQuiz = () => {
@@ -2456,11 +2474,11 @@ const UnitPageContent = ({
             setUserAnswers(newAnswers);
           }}
           onNext={() => {
-            syncQuizSession({
-              completed: false,
-              submittedCount: currentQuizIndex + 1,
-            });
             if (currentQuizIndex < activeQuizzes.length - 1) {
+              syncQuizSession({
+                completed: false,
+                submittedCount: currentQuizIndex + 1,
+              });
               setCurrentQuizIndex((i) => i + 1);
             } else {
               completeQuizSession();
@@ -2479,7 +2497,15 @@ const UnitPageContent = ({
           choiceLimit={quizChoiceLimit}
           attemptSeed={String(quizStartTime)}
           onClose={closeQuizExperience}
-          onRetry={retryQuiz}
+          onRetry={startQuiz}
+          isStarting={startQuizSessionFetcher.state !== 'idle'}
+          saveState={resultSaveState}
+          onSaveAgain={() =>
+            syncQuizSession({
+              completed: true,
+              submittedCount: activeQuizzes.length,
+            })
+          }
         />
       )}
     </div>

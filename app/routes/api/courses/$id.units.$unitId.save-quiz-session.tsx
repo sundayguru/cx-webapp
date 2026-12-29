@@ -87,5 +87,5 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     return data({ error: 'Failed to save quiz session' }, { status: 500 });
   }
 
-  return data({ success: true });
+  return data({ success: true, sessionId, completed });
 };

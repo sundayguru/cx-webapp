@@ -20,6 +20,12 @@ import {
 import { normalizedCodeMatches, schoolScopeMatches } from './course-identity';
 import { logError } from '~/utils/logger';
 import type { CourseContributor } from '~/types/course';
+import {
+  courseMedia,
+  mediaColumns,
+  mediaCondition,
+} from './course-media.server';
+import type { MediaFilter } from '~/utils/course-browse';
 
 type CourseWithRelations = {
   course: typeof courses.$inferSelect;
@@ -264,6 +270,7 @@ type CourseFilters = {
   createdBy?: string;
   publishedOnly?: boolean;
   status?: string;
+  media?: MediaFilter;
 };
 
 export const getCourses = async (filters?: CourseFilters, isAdmin = false) => {
@@ -374,12 +381,19 @@ export const getCoursesWithPagination = async (
     const db = getDb();
     const conditions: SQL[] = [];
     const offset = (page - 1) * pageSize;
+    const media = courseMedia(db);
+    const availability = mediaColumns(media);
+    const mediaFilter =
+      filters?.media && mediaCondition(availability, filters.media);
+    if (mediaFilter) {
+      conditions.push(mediaFilter);
+    }
 
     if (filters?.createdBy) {
       conditions.push(eq(courses.createdBy, filters.createdBy));
     }
 
-    if (filters?.publishedOnly && !isAdmin) {
+    if (!isAdmin && (filters?.publishedOnly || !filters?.createdBy)) {
       conditions.push(eq(courses.status, 'published'));
     }
 
@@ -402,22 +416,12 @@ export const getCoursesWithPagination = async (
     }
 
     if (filters?.authorId) {
-      const linkedCourses = await db
-        .selectDistinct({ courseId: courseAuthors.courseId })
-        .from(courseAuthors)
-        .where(eq(courseAuthors.authorId, filters.authorId));
-      const linkedCourseIds = linkedCourses.map((row) => row.courseId);
-
-      if (linkedCourseIds.length > 0) {
-        conditions.push(
-          or(
-            eq(courses.authorId, filters.authorId),
-            inArray(courses.id, linkedCourseIds),
-          )!,
-        );
-      } else {
-        conditions.push(eq(courses.authorId, filters.authorId));
-      }
+      conditions.push(
+        or(
+          eq(courses.authorId, filters.authorId),
+          sql`exists (select 1 from ${courseAuthors} where ${courseAuthors.courseId} = ${courses.id} and ${courseAuthors.authorId} = ${filters.authorId})`,
+        )!,
+      );
     }
 
     if (filters?.level) {
@@ -425,12 +429,18 @@ export const getCoursesWithPagination = async (
     }
 
     if (filters?.category) {
-      conditions.push(eq(courses.category, filters.category));
+      conditions.push(
+        eq(
+          sql<string>`coalesce(nullif(trim(${courses.category}), ''), 'General')`,
+          filters.category,
+        ),
+      );
     }
 
     const baseQuery = db
       .select({
         course: courses,
+        ...availability,
         school: schools,
         author: authors,
         contributor: {
@@ -442,6 +452,7 @@ export const getCoursesWithPagination = async (
         },
       })
       .from(courses)
+      .leftJoin(media, eq(courses.id, media.courseId))
       .leftJoin(schools, eq(courses.schoolId, schools.id))
       .leftJoin(authors, eq(courses.authorId, authors.id))
       .innerJoin(users, eq(courses.createdBy, users.id))
@@ -452,16 +463,24 @@ export const getCoursesWithPagination = async (
     }
 
     // Get total count
-    const countQuery = db.select({ count: courses.id }).from(courses);
+    const countQuery = db
+      .select({ count: sql<number>`count(*)`.mapWith(Number) })
+      .from(courses)
+      .leftJoin(media, eq(courses.id, media.courseId));
     if (conditions.length > 0) {
       countQuery.where(and(...conditions));
     }
     const totalRows = await countQuery;
-    const total = totalRows.length;
+    const total = totalRows[0]?.count ?? 0;
 
     // Get paginated courses
     const courseRows = await baseQuery
-      .orderBy(sql`${courses.title} collate nocase`, asc(courses.code))
+      .orderBy(
+        sql`coalesce(nullif(trim(${courses.category}), ''), 'General') collate nocase`,
+        sql`${courses.title} collate nocase`,
+        asc(courses.code),
+        asc(courses.id),
+      )
       .limit(pageSize)
       .offset(offset);
 
@@ -500,29 +519,63 @@ export const getCoursesByUserId = (userId: string, filters?: CourseFilters) => {
   return getCourses({ ...filters, createdBy: userId });
 };
 
-export const getAllCourseMetadata = async () => {
+export const getAllCourseMetadata = async (
+  filters: Pick<CourseFilters, 'createdBy' | 'publishedOnly'> = {},
+  isAdmin = false,
+) => {
   try {
     const db = getDb();
-
-    const allSchools = await db
-      .selectDistinct({
-        id: schools.id,
-        name: schools.name,
-      })
-      .from(courses)
-      .innerJoin(schools, eq(courses.schoolId, schools.id));
-
-    const allAuthors = await db
-      .selectDistinct({
-        id: authors.id,
-        name: authors.name,
-      })
-      .from(authors);
-
-    return { schools: allSchools, authors: allAuthors };
+    const scoped: SQL[] = [];
+    if (filters.createdBy) {
+      scoped.push(eq(courses.createdBy, filters.createdBy));
+    }
+    if (!isAdmin && (filters.publishedOnly || !filters.createdBy)) {
+      scoped.push(eq(courses.status, 'published'));
+    }
+    const scope = scoped.length ? and(...scoped) : undefined;
+    const [allSchools, primaryAuthors, linkedAuthors, categories] =
+      await Promise.all([
+        db
+          .selectDistinct({ id: schools.id, name: schools.name })
+          .from(courses)
+          .innerJoin(schools, eq(courses.schoolId, schools.id))
+          .where(scope)
+          .orderBy(asc(schools.name)),
+        db
+          .selectDistinct({ id: authors.id, name: authors.name })
+          .from(courses)
+          .innerJoin(authors, eq(courses.authorId, authors.id))
+          .where(scope),
+        db
+          .selectDistinct({ id: authors.id, name: authors.name })
+          .from(courses)
+          .innerJoin(courseAuthors, eq(courses.id, courseAuthors.courseId))
+          .innerJoin(authors, eq(courseAuthors.authorId, authors.id))
+          .where(scope),
+        db
+          .selectDistinct({
+            name: sql<string>`coalesce(nullif(trim(${courses.category}), ''), 'General')`,
+          })
+          .from(courses)
+          .where(scope),
+      ]);
+    return {
+      schools: allSchools,
+      authors: [
+        ...new Map(
+          [...primaryAuthors, ...linkedAuthors].map((author) => [
+            author.id,
+            author,
+          ]),
+        ).values(),
+      ].sort((a, b) => a.name.localeCompare(b.name)),
+      categories: categories
+        .map((row) => row.name)
+        .sort((a, b) => a.localeCompare(b)),
+    };
   } catch (e) {
     logError(e, 'Error getting all course metadata');
-    return { schools: [], authors: [] };
+    return { schools: [], authors: [], categories: [] };
   }
 };
 
