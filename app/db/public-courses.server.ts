@@ -4,6 +4,7 @@ import { courseLegacyCodes, courses, schools } from './schemas';
 import { normalizedCodeMatches } from './course-identity';
 import { normalizeCourseCode } from '~/utils/course-code';
 import { NO_SCHOOL_SLUG } from '~/utils/discovery';
+import { courseMedia, mediaColumns } from './course-media.server';
 
 const publicCourseColumns = {
   id: courses.id,
@@ -16,17 +17,20 @@ const publicCourseColumns = {
   schoolSlug: schools.slug,
 };
 
-export const getPublicCourseSummaries = (db = getDb()) =>
-  db
-    .select(publicCourseColumns)
+export const getPublicCourseSummaries = (db = getDb()) => {
+  const media = courseMedia(db);
+  return db
+    .select({ ...publicCourseColumns, ...mediaColumns(media) })
     .from(courses)
     .leftJoin(schools, eq(courses.schoolId, schools.id))
+    .leftJoin(media, eq(courses.id, media.courseId))
     .where(eq(courses.status, 'published'))
     .orderBy(
       sql`${courses.title} collate nocase`,
       asc(courses.code),
       asc(courses.id),
     );
+};
 
 export const getRecentlyPublishedCourses = (db = getDb()) =>
   db

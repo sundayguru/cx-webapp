@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb } from './connection';
 import {
   courses,
@@ -131,7 +131,11 @@ export const updateQuizSession = async (
         answers,
         ...(completed ? { completedAt: new Date().toISOString() } : {}),
       })
-      .where(eq(quizSessions.id, sessionId));
+      .where(
+        and(eq(quizSessions.id, sessionId), isNull(quizSessions.completedAt)),
+      );
+    // Completing a quiz seals the original attempt. A late autosave or retry
+    // must not replace its final answers or score.
     return true;
   } catch (e) {
     logError(e, 'Error updating quiz session');

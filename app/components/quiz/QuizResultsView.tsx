@@ -28,6 +28,9 @@ type QuizResultsViewProps = {
   attemptSeed: string;
   onClose: () => void;
   onRetry: () => void;
+  isStarting?: boolean;
+  saveState?: 'saving' | 'saved' | 'failed';
+  onSaveAgain?: () => void;
 };
 
 export const QuizResultsView = ({
@@ -38,6 +41,9 @@ export const QuizResultsView = ({
   attemptSeed,
   onClose,
   onRetry,
+  isStarting = false,
+  saveState = 'saved',
+  onSaveAgain,
 }: QuizResultsViewProps) => {
   const reducedMotion = useReducedMotion();
   const stats = getQuizRunStats(quizzes, userAnswers, quizzes.length);
@@ -232,19 +238,41 @@ export const QuizResultsView = ({
         </div>
 
         <div className='border-t border-black/5 bg-white px-4 py-4 md:px-8 md:py-5'>
+          <p
+            role='status'
+            className='mb-3 text-xs leading-relaxed text-black/60'
+          >
+            {saveState === 'saving'
+              ? 'Saving your result…'
+              : saveState === 'failed'
+                ? 'Your result could not be saved. Save it again before starting a fresh session.'
+                : 'Result saved. Start another session with the same mode and settings.'}
+          </p>
           <div className='flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between'>
             <button
               onClick={onClose}
-              className='w-full rounded-2xl border border-black/10 px-5 py-3 text-sm font-medium text-black/60 transition-all hover:bg-black/5 sm:w-auto'
+              disabled={isStarting || saveState === 'saving'}
+              className='w-full rounded-2xl border border-black/10 px-5 py-3 text-sm font-medium text-black/60 transition-all hover:bg-black/5 disabled:opacity-50 sm:w-auto'
             >
               Close
             </button>
+            {saveState === 'failed' && onSaveAgain && (
+              <button
+                type='button'
+                onClick={onSaveAgain}
+                className='rounded-2xl border border-[#303f32]/30 px-5 py-3 text-sm font-bold text-[#303f32]'
+              >
+                Save result again
+              </button>
+            )}
             <button
+              type='button'
               onClick={onRetry}
-              className='inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#303f32] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#425741] sm:w-auto'
+              disabled={saveState !== 'saved' || isStarting}
+              className='inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#303f32] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#425741] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto'
             >
               <RotateCcw size={16} />
-              Retry Quiz
+              {isStarting ? 'Starting…' : 'Start another session'}
             </button>
           </div>
         </div>

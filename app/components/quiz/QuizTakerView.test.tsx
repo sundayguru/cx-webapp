@@ -318,3 +318,42 @@ it('advances the timed exam once without revealing the correct answer', async ()
   expect(onFinish).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('status')).toBeNull();
 });
+
+it('offers a new session after the result is saved and prevents repeated starts while saving', () => {
+  const onRetry = vi.fn();
+  const onSaveAgain = vi.fn();
+  const common = {
+    quizzes: [choice],
+    userAnswers: ['Berlin'],
+    mode: 'learning' as const,
+    choiceLimit: 'two' as const,
+    attemptSeed: 'completed',
+    onClose: vi.fn(),
+    onRetry,
+    onSaveAgain,
+  };
+  const { rerender } = render(
+    <QuizResultsView {...common} saveState='saving' />,
+  );
+  let button = screen.getByRole('button', {
+    name: 'Start another session',
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(onRetry).not.toHaveBeenCalled();
+  rerender(<QuizResultsView {...common} saveState='failed' />);
+  fireEvent.click(screen.getByRole('button', { name: 'Save result again' }));
+  expect(onSaveAgain).toHaveBeenCalledOnce();
+  rerender(<QuizResultsView {...common} saveState='saved' />);
+  button = screen.getByRole('button', {
+    name: 'Start another session',
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  fireEvent.click(button);
+  expect(onRetry).toHaveBeenCalledOnce();
+  rerender(<QuizResultsView {...common} saveState='saved' isStarting />);
+  expect(
+    (screen.getByRole('button', { name: 'Starting…' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});
